@@ -16,6 +16,8 @@ export function renderGameFrame({
   sprites,
   isGrounded,
   stridePhase,
+  leanAngle = 0,
+  actualDx = 0,
 }) {
   const biome = BIOMES[biomeId] || BIOMES.meadow;
   const { chassis, rearWheel, frontWheel, loadedChunks } = world;
@@ -133,7 +135,7 @@ export function renderGameFrame({
   }
 
   // 8. Dog & Alan!
-  drawDogAndAlan(ctx, world, timeSec, sprites, isGrounded, stridePhase);
+  drawDogAndAlan(ctx, world, timeSec, sprites, isGrounded, stridePhase, leanAngle, actualDx);
 
   // 9. Floating world popups (+10, BACKFLIP!, ¡SUPERADO!)
   for (const p of popups) {
@@ -286,17 +288,17 @@ function drawFinishArch(ctx, x, y) {
   ctx.restore();
 }
 
-function drawDogAndAlan(ctx, world, timeSec, sprites, isGrounded, stridePhase) {
+function drawDogAndAlan(ctx, world, timeSec, sprites, isGrounded, stridePhase, leanAngle = 0, actualDx = 0) {
   const { chassis, rearWheel, frontWheel } = world;
   const angle = chassis.angle;
 
   ctx.save();
   ctx.translate(chassis.position.x, chassis.position.y);
-  ctx.rotate(angle);
+  ctx.rotate(angle + leanAngle * 0.32);
 
   const speed = Math.hypot(chassis.velocity.x, chassis.velocity.y);
   if (sprites && sprites.alanDogRun && sprites.alanDogRun.length > 0) {
-    const frameIdx = speed < 0.4 ? 0 : Math.floor(stridePhase * 0.45) % sprites.alanDogRun.length;
+    const frameIdx = actualDx <= 0.08 ? 0 : Math.floor(stridePhase) % sprites.alanDogRun.length;
     const sprite = !isGrounded && sprites.alanDogJump
       ? sprites.alanDogJump
       : sprites.alanDogRun[frameIdx];

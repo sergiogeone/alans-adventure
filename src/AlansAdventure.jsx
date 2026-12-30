@@ -70,7 +70,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
   const canvasRef = useRef(null);
   const worldRef = useRef(null);
   const spritesRef = useRef(null);
-  const animStateRef = useRef({ isGrounded: true, stridePhase: 0 });
+  const animStateRef = useRef({ isGrounded: true, stridePhase: 0, leanAngle: 0, actualDx: 0 });
   const inputRef = useRef({ gas: false, brake: false });
   const popupsRef = useRef([]);
   const passedRivalsRef = useRef(new Set());
@@ -79,16 +79,20 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
   const [save, setSave] = useState(loadSave);
   const [biomeId, setBiomeId] = useState('meadow');
   const [screen, setScreen] = useState('menu'); // 'menu' | 'playing' | 'gameover' | 'victory'
+  const [paused, setPaused] = useState(false);
   const [showGarage, setShowGarage] = useState(false);
   const [muted, setMuted] = useState(false);
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
+  const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
   const [isMobilePortrait, setIsMobilePortrait] = useState(checkMobilePortrait);
 
-  const isFullscreen = externalFullscreen !== undefined ? externalFullscreen : nativeFullscreen;
+  const isFullscreen =
+    externalFullscreen !== undefined ? externalFullscreen : (nativeFullscreen || pseudoFullscreen);
 
   const [hud, setHud] = useState({
     distance: 0,
     runCoins: 0,
+    bones: 0,
     energy: 100,
     maxEnergy: 100,
     reason: '',
@@ -105,7 +109,13 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
 
   useEffect(() => {
     const onResize = () => setIsMobilePortrait(checkMobilePortrait());
-    const onFsChange = () => setNativeFullscreen(Boolean(document.fullscreenElement));
+    const onFsChange = () => {
+      const active = Boolean(document.fullscreenElement);
+      setNativeFullscreen(active);
+      if (!active && screen === 'playing') {
+        setPaused(true);
+      }
+    };
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
     document.addEventListener('fullscreenchange', onFsChange);
@@ -114,20 +124,24 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
       window.removeEventListener('orientationchange', onResize);
       document.removeEventListener('fullscreenchange', onFsChange);
     };
-  }, []);
+  }, [screen]);
 
   const handleToggleFullscreen = useCallback(() => {
     if (onToggleFullscreen) {
       onToggleFullscreen();
-    } else if (containerRef.current) {
-      if (!document.fullscreenElement) {
-        containerRef.current.requestFullscreen?.().catch(() => {});
-      } else {
+    } else if (isFullscreen) {
+      if (document.fullscreenElement) {
         document.exitFullscreen?.().catch(() => {});
+      }
+      setPseudoFullscreen(false);
+    } else {
+      setPseudoFullscreen(true);
+      if (document.fullscreenEnabled && containerRef.current?.requestFullscreen) {
+        containerRef.current.requestFullscreen().catch(() => {});
       }
     }
     window.screen?.orientation?.lock?.('landscape').catch(() => {});
-  }, [onToggleFullscreen]);
+  }, [onToggleFullscreen, isFullscreen]);
 
   useEffect(() => {
     try {
@@ -173,6 +187,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
           });
         } else if (item.type === 'bone') {
           sfx.playBone();
+          worldRef.current.bonesCollected += 1;
           worldRef.current.energy = worldRef.current.stats.maxEnergy;
           popupsRef.current.push({
             x: item.x,
@@ -187,13 +202,16 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
 
     world.ended = false;
     world.runCoins = 0;
+    world.bonesCollected = 0;
     world.distance = 0;
     world.energy = world.stats.maxEnergy;
     worldRef.current = world;
+    animStateRef.current = { isGrounded: true, stridePhase: 0, leanAngle: 0, actualDx: 0 };
 
     setHud({
       distance: 0,
       runCoins: 0,
+      bones: 0,
       energy: world.stats.maxEnergy,
       maxEnergy: world.stats.maxEnergy,
       reason: '',
@@ -201,6 +219,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
       nextRivalGap: null,
       tipWarning: false,
     });
+    setPaused(false);
     setShowGarage(false);
     setScreen('playing');
   }, [biomeId, save.upgrades]);
@@ -211,6 +230,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
       if (!w) return;
       const dist = w.distance || 0;
       const earned = w.runCoins || 0;
+      const bones = w.bonesCollected || 0;
       const upcoming = getNextFiveRivals(dist, biomeId);
       const nextRivalGap = upcoming.length > 0
         ? { name: upcoming[0].name, remaining: upcoming[0].distance - dist }
@@ -229,10 +249,12 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
         ...prev,
         distance: dist,
         runCoins: earned,
+        bones,
         reason,
         nextRivalGap,
         tipWarning: false,
       }));
+      setPaused(false);
       setScreen(targetScreen);
     },
     [biomeId]
@@ -245,6 +267,15 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
         inputRef.current.gas = true;
       } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         inputRef.current.brake = true;
+      } else if (e.code === 'Escape') {
+        if (isFullscreen) {
+          handleToggleFullscreen();
+        }
+        if (screen === 'playing') {
+          inputRef.current.gas = false;
+          inputRef.current.brake = false;
+          setPaused((p) => !p);
+        }
       } else if (e.code === 'Space' && (screen === 'gameover' || screen === 'victory')) {
         e.preventDefault();
         startRun();
@@ -263,7 +294,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [screen, startRun]);
+  }, [screen, startRun, isFullscreen, handleToggleFullscreen]);
 
   // Main animation & physics loop
   useEffect(() => {
@@ -289,7 +320,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
         ctx.scale(dpr, dpr);
 
         const w = worldRef.current;
-        if (w && screen === 'playing' && !w.ended && !isMobilePortrait) {
+        if (w && screen === 'playing' && !w.ended && !isMobilePortrait && !paused) {
           const stepRes = w.step(dtMs, inputRef.current, (flipType) => {
             sfx.playFlip();
             w.runCoins += 50;
@@ -305,6 +336,8 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
           animStateRef.current = {
             isGrounded: stepRes.isGrounded,
             stridePhase: stepRes.stridePhase,
+            leanAngle: stepRes.leanAngle,
+            actualDx: stepRes.actualDx,
           };
           w.distance = Math.max(w.distance, stepRes.meters);
 
@@ -365,6 +398,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
             ...prev,
             distance: w.distance,
             runCoins: w.runCoins,
+            bones: w.bonesCollected || 0,
             energy: w.energy,
             maxEnergy: w.stats.maxEnergy,
             reason: '',
@@ -386,6 +420,8 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
             sprites: spritesRef.current,
             isGrounded: animStateRef.current.isGrounded,
             stridePhase: animStateRef.current.stridePhase,
+            leanAngle: animStateRef.current.leanAngle,
+            actualDx: animStateRef.current.actualDx,
           });
         } else {
           // Idle preview background before first run
@@ -413,7 +449,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
 
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [biomeId, screen, save.bestByBiome, finishRun, isMobilePortrait]);
+  }, [biomeId, screen, save.bestByBiome, finishRun, isMobilePortrait, paused]);
 
   const handleBuyUpgrade = (key) => {
     const lvl = save.upgrades[key] || 1;
@@ -439,7 +475,9 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
     <div
       ref={containerRef}
       style={{
-        position: 'relative',
+        position: isFullscreen && externalFullscreen === undefined ? 'fixed' : 'relative',
+        inset: isFullscreen && externalFullscreen === undefined ? 0 : undefined,
+        zIndex: isFullscreen && externalFullscreen === undefined ? 9999 : undefined,
         width: '100%',
         height: isFullscreen ? '100%' : 'min(78vh, 640px)',
         minHeight: isFullscreen ? '100vh' : 420,
@@ -462,6 +500,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
           top: 12,
           left: 16,
           right: 16,
+          zIndex: 40,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -469,7 +508,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
           gap: 12,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, pointerEvents: 'auto' }}>
           <div style={pillStyle('#eab308')}>
             <Coins size={18} />
             <span>{screen === 'playing' ? save.coins + hud.runCoins : save.coins}</span>
@@ -825,10 +864,47 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
         </div>
       )}
 
+      {/* Pause Overlay */}
+      {screen === 'playing' && paused && (
+        <div style={overlayStyle}>
+          <div style={{ ...cardStyle, maxWidth: 360, textAlign: 'center' }}>
+            <h2 style={{ margin: '0 0 8px', fontSize: 24, fontWeight: 900 }}>
+              Juego en pausa
+            </h2>
+            <p style={{ margin: '0 0 18px', fontSize: 13, color: '#cbd5e1' }}>
+              Pulsa Escape o Continuar para seguir corriendo.
+            </p>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                onClick={() => {
+                  setPaused(false);
+                  setScreen('menu');
+                }}
+                style={{ ...actionBtnStyle, flex: 1, background: '#334155', color: '#f8fafc' }}
+              >
+                <span>Menú</span>
+              </button>
+              <button
+                onClick={() => setPaused(false)}
+                style={{
+                  ...actionBtnStyle,
+                  flex: 1.4,
+                  background: 'linear-gradient(180deg, #22c55e, #16a34a)',
+                  color: '#ffffff',
+                }}
+              >
+                <Play size={18} />
+                <span>Continuar</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Game Over / Victory Overlay */}
       {(screen === 'gameover' || screen === 'victory') && (
         <div style={overlayStyle}>
-          <div style={{ ...cardStyle, maxWidth: 420, textAlign: 'center' }}>
+          <div style={{ ...cardStyle, maxWidth: 460, textAlign: 'center' }}>
             <div style={{ fontSize: 38, marginBottom: 4 }}>
               {screen === 'victory' ? '🏆' : '🦴'}
             </div>
@@ -842,21 +918,27 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
+                gridTemplateColumns: '1fr 1fr 1fr',
                 gap: 10,
                 marginBottom: 12,
               }}
             >
               <div style={statBoxStyle}>
                 <div style={{ fontSize: 11, color: '#94a3b8' }}>Distancia</div>
-                <div style={{ fontSize: 22, fontWeight: 900, color: '#38bdf8' }}>
+                <div style={{ fontSize: 20, fontWeight: 900, color: '#38bdf8' }}>
                   {hud.distance} m
                 </div>
               </div>
               <div style={statBoxStyle}>
-                <div style={{ fontSize: 11, color: '#94a3b8' }}>Monedas ganadas</div>
-                <div style={{ fontSize: 22, fontWeight: 900, color: '#facc15' }}>
+                <div style={{ fontSize: 11, color: '#94a3b8' }}>Monedas</div>
+                <div style={{ fontSize: 20, fontWeight: 900, color: '#facc15' }}>
                   +{hud.runCoins}
+                </div>
+              </div>
+              <div style={statBoxStyle}>
+                <div style={{ fontSize: 11, color: '#94a3b8' }}>Huesos</div>
+                <div style={{ fontSize: 20, fontWeight: 900, color: '#86efac' }}>
+                  {hud.bones}
                 </div>
               </div>
             </div>
@@ -983,11 +1065,13 @@ const pedalStyle = {
 const overlayStyle = {
   position: 'absolute',
   inset: 0,
+  zIndex: 25,
   background: 'rgba(15, 23, 42, 0.68)',
   backdropFilter: 'blur(4px)',
   display: 'grid',
   placeItems: 'center',
-  padding: 16,
+  padding: '64px 16px 16px',
+  overflowY: 'auto',
 };
 
 const cardStyle = {
