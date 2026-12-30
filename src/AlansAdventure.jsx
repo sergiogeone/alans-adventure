@@ -34,7 +34,7 @@ import { sfx } from './game/sfx.js';
 const STORAGE_KEY = 'alans_adventure_save_v1';
 
 const DEFAULT_SAVE = {
-  coins: 150,
+  coins: 0,
   bestByBiome: {
     meadow: 0,
     park_stage_1: 0,
@@ -403,6 +403,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
 
           if (stepRes.nearFlip) {
             tipWarningUntilRef.current = Math.max(tipWarningUntilRef.current, now + 600);
+            animStateRef.current.tipDir = stepRes.flipDir;
           }
           const isTipWarning = now < tipWarningUntilRef.current;
 
@@ -472,6 +473,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
             reason: '',
             nextRival: upcomingRival,
             tipWarning: isTipWarning,
+            tipDir: animStateRef.current.tipDir || 'back',
           }));
         }
 
@@ -541,6 +543,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
   const nextMeadowRival = meadowRivals[0] || null;
   const energyPct = Math.max(0, Math.min(100, (hud.energy / hud.maxEnergy) * 100));
   const lowEnergy = energyPct < 25;
+  const warnEnergy = energyPct >= 25 && energyPct < 45;
 
   const controlsLine = isTouch
     ? 'Controles: usa los pedales FRENO (izq.) y GAS (der.) en pantalla.'
@@ -604,7 +607,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
               style={{
                 flex: '0 1 260px',
                 background: 'rgba(15, 23, 42, 0.84)',
-                border: `2.5px solid ${lowEnergy ? '#ef4444' : '#f8fafc'}`,
+                border: `2.5px solid ${lowEnergy ? '#ef4444' : warnEnergy ? '#facc15' : '#f8fafc'}`,
                 borderRadius: 999,
                 padding: '4px 10px',
                 display: 'flex',
@@ -612,7 +615,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
                 gap: 8,
               }}
             >
-              <Bone size={16} color={lowEnergy ? '#f87171' : '#fef08a'} />
+              <Bone size={16} color={lowEnergy ? '#f87171' : warnEnergy ? '#fde047' : '#fef08a'} />
               <div
                 style={{
                   flex: 1,
@@ -628,16 +631,22 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
                     height: '100%',
                     background: lowEnergy
                       ? 'linear-gradient(90deg, #dc2626, #f87171)'
-                      : 'linear-gradient(90deg, #22c55e, #a3e635)',
+                      : warnEnergy
+                        ? 'linear-gradient(90deg, #eab308, #fde047)'
+                        : 'linear-gradient(90deg, #22c55e, #a3e635)',
                     transition: 'width 80ms linear',
                   }}
                 />
               </div>
-              {lowEnergy && (
+              {lowEnergy ? (
                 <span style={{ fontSize: 11, fontWeight: 900, color: '#fca5a5' }}>
                   ¡HUESO!
                 </span>
-              )}
+              ) : warnEnergy ? (
+                <span style={{ fontSize: 10, fontWeight: 900, color: '#fde047' }}>
+                  BAJA
+                </span>
+              ) : null}
             </div>
           )}
 
@@ -706,9 +715,10 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
               color: '#ffffff',
               pointerEvents: 'none',
               zIndex: 16,
+              whiteSpace: 'nowrap',
             }}
           >
-            ⚠️ ¡CUIDADO, VUELCO!
+            {hud.tipDir === 'front' ? '⚠️ ¡VUELCO! Pulsa GAS' : '⚠️ ¡VUELCO! Pulsa FRENO'}
           </div>
         </>
       )}
@@ -1157,105 +1167,121 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
       )}
 
       {/* Game Over / Victory Overlay */}
-      {(screen === 'gameover' || screen === 'victory') && (
-        <div style={overlayStyle}>
-          <div style={{ ...cardStyle, maxWidth: 460, textAlign: 'center' }}>
-            <div style={{ fontSize: 32, marginBottom: 2 }}>
-              {screen === 'victory' ? '🏆' : '🦴'}
-            </div>
-            <h2 style={{ margin: '0 0 6px', fontSize: 24, fontWeight: 900 }}>
-              {screen === 'victory' ? '¡Fase Completada!' : '¡Fin de la carrera!'}
-            </h2>
-            <div
-              style={{
-                display: 'inline-block',
-                margin: '0 0 12px',
-                padding: '4px 12px',
-                borderRadius: 999,
-                background: 'rgba(239, 68, 68, 0.2)',
-                border: '1.5px solid #f87171',
-                fontSize: 13,
-                fontWeight: 800,
-                color: '#fecaca',
-              }}
-            >
-              {hud.reason}
-            </div>
+      {(screen === 'gameover' || screen === 'victory') && (() => {
+        const suggestedKey = hud.reason === 'Sin energía' ? 'stomach' : 'paws';
+        const suggestedName = suggestedKey === 'stomach' ? 'Estómago' : 'Patas';
+        const suggestedCost = getUpgradeCost(suggestedKey, save.upgrades[suggestedKey] || 1);
+        const suggestionText =
+          screen === 'victory'
+            ? hud.reason
+            : hud.reason === 'Sin energía'
+              ? 'Sin energía → mejora Estómago'
+              : '¡Vuelco! → mejora Patas';
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr 1fr',
-                gap: 8,
-                marginBottom: 10,
-              }}
-            >
-              <div style={statBoxStyle}>
-                <div style={{ fontSize: 11, color: '#94a3b8' }}>Distancia</div>
-                <div style={{ fontSize: 19, fontWeight: 900, color: '#38bdf8' }}>
-                  {hud.distance} m
-                </div>
+        return (
+          <div style={overlayStyle}>
+            <div style={{ ...cardStyle, maxWidth: 460, textAlign: 'center' }}>
+              <div style={{ fontSize: 30, marginBottom: 2 }}>
+                {screen === 'victory' ? '🏆' : '🦴'}
               </div>
-              <div style={statBoxStyle}>
-                <div style={{ fontSize: 11, color: '#94a3b8' }}>Monedas</div>
-                <div style={{ fontSize: 19, fontWeight: 900, color: '#facc15' }}>
-                  +{hud.runCoins}
-                </div>
-              </div>
-              <div style={statBoxStyle}>
-                <div style={{ fontSize: 11, color: '#94a3b8' }}>Huesos</div>
-                <div style={{ fontSize: 19, fontWeight: 900, color: '#86efac' }}>
-                  {hud.bones}
-                </div>
-              </div>
-            </div>
-
-            <div
-              style={{
-                background: '#0f172a',
-                border: '1.5px solid #334155',
-                borderRadius: 12,
-                padding: '7px 12px',
-                fontSize: 12,
-                fontWeight: 700,
-                color: hud.nextRivalGap ? '#fca5a5' : '#86efac',
-                marginBottom: 12,
-              }}
-            >
-              {hud.nextRivalGap
-                ? `Te faltaron ${hud.nextRivalGap.remaining} m para alcanzar a ${hud.nextRivalGap.name}`
-                : '¡Superaste a todos los rivales de este circuito!'}
-            </div>
-
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuTab('taller');
-                  setScreen('menu');
-                }}
-                style={{ ...actionBtnStyle, flex: 1, background: '#334155', color: '#f8fafc' }}
-              >
-                <Wrench size={17} />
-                <span>Taller</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => startRun(biomeId)}
+              <h2 style={{ margin: '0 0 6px', fontSize: 22, fontWeight: 900 }}>
+                {screen === 'victory' ? '¡Fase Completada!' : '¡Fin de la carrera!'}
+              </h2>
+              <div
                 style={{
-                  ...actionBtnStyle,
-                  flex: 1.4,
-                  background: 'linear-gradient(180deg, #22c55e, #16a34a)',
-                  color: '#ffffff',
+                  display: 'inline-block',
+                  margin: '0 0 10px',
+                  padding: '4px 12px',
+                  borderRadius: 999,
+                  background: screen === 'victory' ? 'rgba(34, 197, 94, 0.2)' : 'rgba(239, 68, 68, 0.2)',
+                  border: `1.5px solid ${screen === 'victory' ? '#4ade80' : '#f87171'}`,
+                  fontSize: 13,
+                  fontWeight: 800,
+                  color: screen === 'victory' ? '#bbf7d0' : '#fecaca',
                 }}
               >
-                <RotateCcw size={17} />
-                <span>Reintentar</span>
-              </button>
+                {suggestionText}
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr 1fr',
+                  gap: 8,
+                  marginBottom: 10,
+                }}
+              >
+                <div style={statBoxStyle}>
+                  <div style={{ fontSize: 11, color: '#94a3b8' }}>Distancia</div>
+                  <div style={{ fontSize: 19, fontWeight: 900, color: '#38bdf8' }}>
+                    {hud.distance} m
+                  </div>
+                </div>
+                <div style={statBoxStyle}>
+                  <div style={{ fontSize: 11, color: '#94a3b8' }}>Monedas</div>
+                  <div style={{ fontSize: 19, fontWeight: 900, color: '#facc15' }}>
+                    +{hud.runCoins}
+                  </div>
+                </div>
+                <div style={statBoxStyle}>
+                  <div style={{ fontSize: 11, color: '#94a3b8' }}>Huesos</div>
+                  <div style={{ fontSize: 19, fontWeight: 900, color: '#86efac' }}>
+                    {hud.bones}
+                  </div>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  background: '#0f172a',
+                  border: '1.5px solid #334155',
+                  borderRadius: 12,
+                  padding: '7px 12px',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: hud.nextRivalGap ? '#fca5a5' : '#86efac',
+                  marginBottom: 12,
+                }}
+              >
+                {hud.nextRivalGap
+                  ? `Te faltaron ${hud.nextRivalGap.remaining} m para alcanzar a ${hud.nextRivalGap.name}`
+                  : '¡Superaste a los 5 próximos rivales!'}
+              </div>
+
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuTab('taller');
+                    setScreen('menu');
+                  }}
+                  style={{ ...actionBtnStyle, flex: 1.2, background: '#334155', color: '#f8fafc', fontSize: 13 }}
+                >
+                  <Wrench size={16} />
+                  <span>
+                    {suggestedCost !== null
+                      ? `Taller · ${suggestedName} (${suggestedCost} 🪙)`
+                      : 'Ir al Taller'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startRun(biomeId)}
+                  style={{
+                    ...actionBtnStyle,
+                    flex: 1.2,
+                    background: 'linear-gradient(180deg, #22c55e, #16a34a)',
+                    color: '#ffffff',
+                  }}
+                >
+                  <RotateCcw size={16} />
+                  <span>Reintentar</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Mobile Portrait Lock Overlay (no header or external elements) */}
       {isMobilePortrait && (

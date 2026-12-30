@@ -13,41 +13,37 @@ export const UPGRADE_CONFIG = [
   {
     key: 'gallop',
     name: 'Galope',
-    subtitle: 'Velocidad y fuerza en cuestas',
+    subtitle: 'Sube cuestas antes imposibles',
     maxLevel: 10,
-    baseCost: 80,
-    costStep: 75,
+    baseCost: 120,
   },
   {
     key: 'paws',
     name: 'Patas',
-    subtitle: 'Suspensión y estabilidad al caer',
+    subtitle: 'Estabiliza aterrizajes y vuelcos',
     maxLevel: 10,
-    baseCost: 70,
-    costStep: 65,
+    baseCost: 105,
   },
   {
     key: 'claws',
     name: 'Zarpas',
-    subtitle: 'Agarre al terreno sin patinar',
+    subtitle: 'Evita patinar en pendientes',
     maxLevel: 10,
-    baseCost: 75,
-    costStep: 70,
+    baseCost: 110,
   },
   {
     key: 'stomach',
     name: 'Estómago',
-    subtitle: 'Capacidad de energía por hueso',
+    subtitle: 'Margen real entre huesos',
     maxLevel: 10,
-    baseCost: 90,
-    costStep: 80,
+    baseCost: 125,
   },
 ];
 
 export function getUpgradeCost(key, currentLevel) {
   const cfg = UPGRADE_CONFIG.find((u) => u.key === key);
   if (!cfg || currentLevel >= cfg.maxLevel) return null;
-  return cfg.baseCost + (currentLevel - 1) * cfg.costStep;
+  return Math.round((cfg.baseCost * Math.pow(1.62, currentLevel - 1)) / 5) * 5;
 }
 
 export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
@@ -65,16 +61,17 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
   const stomachLvl = upgrades.stomach || 1;
 
   const stats = {
-    maxWheelSpeed: 0.46 + (gallopLvl - 1) * 0.055,
-    accelRate: 0.036 + (gallopLvl - 1) * 0.005,
-    driveForce: 0.0085 + (gallopLvl - 1) * 0.0014,
-    baseMaxLinearSpeed: 6.4 + (gallopLvl - 1) * 0.7,
-    airTorque: 0.004 + (pawsLvl - 1) * 0.0003,
-    suspensionStiffness: 0.28 + (pawsLvl - 1) * 0.025,
-    suspensionDamping: 0.35 + (pawsLvl - 1) * 0.035,
-    wheelFriction: Math.min(1.8, biome.baseFriction + (clawsLvl - 1) * 0.09),
-    maxEnergy: 100 + (stomachLvl - 1) * 14,
-    energyDrainPerSec: Math.max(4.0, 5.8 - (stomachLvl - 1) * 0.22),
+    maxWheelSpeed: 0.46 + (gallopLvl - 1) * 0.06,
+    accelRate: 0.036 + (gallopLvl - 1) * 0.0055,
+    driveForce: 0.0085 + (gallopLvl - 1) * 0.0016,
+    baseMaxLinearSpeed: 6.4 + (gallopLvl - 1) * 0.78,
+    airTorque: 0.004 + (pawsLvl - 1) * 0.00035,
+    suspensionStiffness: 0.25 + (pawsLvl - 1) * 0.028,
+    suspensionDamping: 0.32 + (pawsLvl - 1) * 0.045,
+    landingDamp: Math.max(0.62, 0.84 - (pawsLvl - 1) * 0.024),
+    wheelFriction: Math.min(1.9, 0.68 + (clawsLvl - 1) * 0.13),
+    maxEnergy: 100 + (stomachLvl - 1) * 18,
+    energyDrainPerSec: Math.max(3.4, 5.2 - (stomachLvl - 1) * 0.22),
   };
 
   const group = Body.nextGroup(true);
@@ -319,9 +316,9 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
           const fy = Math.sin(chassis.angle) * stats.driveForce;
           Body.applyForce(chassis, chassis.position, { x: fx, y: fy });
         }
-        // Keep dog planted on flat/gentle ground; lift nose progressively on steep climbs if holding GAS
+        // Keep dog planted on flat/gentle ground (Patas improves damping); lift nose on steep climbs
         if (chassis.angle > -0.26 && chassis.angle < 0.45) {
-          Body.setAngularVelocity(chassis, chassis.angularVelocity * 0.78);
+          Body.setAngularVelocity(chassis, chassis.angularVelocity * stats.landingDamp);
         } else if (chassis.angle <= -0.26) {
           Body.setAngularVelocity(
             chassis,
@@ -352,7 +349,7 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
           Body.applyForce(chassis, chassis.position, { x: fx, y: fy });
         }
         if (chassis.angle > -0.45 && chassis.angle < 0.35) {
-          Body.setAngularVelocity(chassis, chassis.angularVelocity * 0.78);
+          Body.setAngularVelocity(chassis, chassis.angularVelocity * stats.landingDamp);
         }
       } else {
         const targetAirSpin = Math.min(maxAirSpin, chassis.angularVelocity + airStepTorque);
@@ -360,7 +357,7 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
       }
     } else if (isGrounded) {
       // Natural angular damping when coasting on the ground
-      Body.setAngularVelocity(chassis, chassis.angularVelocity * 0.88);
+      Body.setAngularVelocity(chassis, chassis.angularVelocity * stats.landingDamp);
     }
 
     // Reset collision counter right BEFORE Engine.update so collisionActive populates it for the next frame
@@ -416,7 +413,8 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
       leanAngle,
       actualDx,
       angle: normAngle,
-      nearFlip: Math.abs(normAngle) > 0.72,
+      nearFlip: Math.abs(normAngle) > 0.78,
+      flipDir: normAngle < 0 ? 'back' : 'front',
     };
   }
 

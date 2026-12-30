@@ -186,10 +186,31 @@ export const MOCK_RIVALS_BY_BIOME = {
   ],
 };
 
+const EXTRA_RIVAL_NAMES = [
+  'Marco', 'Valeria', 'Hugo', 'Paula', 'Leo', 'Alba', 'Nico', 'Marta', 'Diego', 'Nora',
+];
+
 export function getNextFiveRivals(bestDistance, biomeId) {
-  const list = MOCK_RIVALS_BY_BIOME[biomeId] || [];
-  return list
+  const baseList = MOCK_RIVALS_BY_BIOME[biomeId] || [];
+  const ahead = baseList
     .filter((r) => r.distance > bestDistance)
-    .sort((a, b) => a.distance - b.distance)
-    .slice(0, 5);
+    .sort((a, b) => a.distance - b.distance);
+
+  if (ahead.length >= 5 || biomeId === 'park_stage_1') {
+    return ahead.slice(0, 5);
+  }
+
+  const result = [...ahead];
+  let lastDist = result.length > 0 ? result[result.length - 1].distance : Math.max(bestDistance, 920);
+  let idx = 0;
+  while (result.length < 5) {
+    lastDist += 95 + ((idx * 35) % 90);
+    result.push({
+      id: `dyn-${lastDist}`,
+      name: EXTRA_RIVAL_NAMES[(Math.floor(lastDist / 95) + idx) % EXTRA_RIVAL_NAMES.length],
+      distance: lastDist,
+    });
+    idx++;
+  }
+  return result;
 }
