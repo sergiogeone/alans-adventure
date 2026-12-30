@@ -18,6 +18,9 @@ export function renderGameFrame({
   stridePhase,
   leanAngle = 0,
   actualDx = 0,
+  tipWarning = false,
+  lowEnergy = false,
+  justLanded = false,
 }) {
   const biome = BIOMES[biomeId] || BIOMES.meadow;
   const { chassis, rearWheel, frontWheel, loadedChunks } = world;
@@ -135,7 +138,19 @@ export function renderGameFrame({
   }
 
   // 8. Dog & Alan!
-  drawDogAndAlan(ctx, world, timeSec, sprites, isGrounded, stridePhase, leanAngle, actualDx);
+  drawDogAndAlan(
+    ctx,
+    world,
+    timeSec,
+    sprites,
+    isGrounded,
+    stridePhase,
+    leanAngle,
+    actualDx,
+    tipWarning,
+    lowEnergy,
+    justLanded
+  );
 
   // 9. Floating world popups (+10, BACKFLIP!, ¡SUPERADO!)
   for (const p of popups) {
@@ -288,22 +303,50 @@ function drawFinishArch(ctx, x, y) {
   ctx.restore();
 }
 
-function drawDogAndAlan(ctx, world, timeSec, sprites, isGrounded, stridePhase, leanAngle = 0, actualDx = 0) {
+function drawDogAndAlan(
+  ctx,
+  world,
+  timeSec,
+  sprites,
+  isGrounded,
+  stridePhase,
+  leanAngle = 0,
+  actualDx = 0,
+  tipWarning = false,
+  lowEnergy = false,
+  justLanded = false
+) {
   const { chassis, rearWheel, frontWheel } = world;
   const angle = chassis.angle;
+  const normAngle = Math.atan2(Math.sin(angle), Math.cos(angle));
 
   ctx.save();
-  ctx.translate(chassis.position.x, chassis.position.y);
-  ctx.rotate(angle + leanAngle * 0.32);
+  // Pivot at the center of the dog + baby set
+  ctx.translate(chassis.position.x, chassis.position.y - 12);
+  ctx.rotate(angle + leanAngle * 0.25);
 
-  const speed = Math.hypot(chassis.velocity.x, chassis.velocity.y);
-  if (sprites && sprites.alanDogRun && sprites.alanDogRun.length > 0) {
-    const frameIdx = actualDx <= 0.08 ? 0 : Math.floor(stridePhase) % sprites.alanDogRun.length;
-    const sprite = !isGrounded && sprites.alanDogJump
-      ? sprites.alanDogJump
-      : sprites.alanDogRun[frameIdx];
+  if (sprites && sprites.gallop && sprites.gallop.length > 0) {
+    let sprite = null;
+    if (tipWarning && sprites.poseWarning) {
+      sprite = sprites.poseWarning;
+    } else if (!isGrounded && sprites.poseAir) {
+      sprite = sprites.poseAir;
+    } else if (justLanded && sprites.poseLand) {
+      sprite = sprites.poseLand;
+    } else if (lowEnergy && sprites.poseTired) {
+      sprite = sprites.poseTired;
+    } else if (normAngle < -0.28 && sprites.poseUphill) {
+      sprite = sprites.poseUphill;
+    } else if (normAngle > 0.28 && sprites.poseDownhill) {
+      sprite = sprites.poseDownhill;
+    } else {
+      const frameIdx =
+        actualDx <= 0.08 ? 0 : Math.floor(stridePhase) % sprites.gallop.length;
+      sprite = sprites.gallop[frameIdx];
+    }
+
     if (sprite) {
-      ctx.drawImage(sprite, -sprite.width / 2, -sprite.height / 2 - 14);
+      ctx.drawImage(sprite, -sprite.width / 2, -sprite.height / 2);
       ctx.restore();
       ctx.fillStyle = 'rgba(0,0,0,0.12)';
       ctx.beginPath();

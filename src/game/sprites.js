@@ -1,7 +1,15 @@
-import alanDogRun0 from '../assets/alan_dog_run_0.png';
-import alanDogRun1 from '../assets/alan_dog_run_1.png';
-import alanDogRun2 from '../assets/alan_dog_run_2.png';
-import alanDogJump from '../assets/alan_dog_jump.png';
+import gallop0 from '../assets/sprites/gallop_0.png';
+import gallop1 from '../assets/sprites/gallop_1.png';
+import gallop2 from '../assets/sprites/gallop_2.png';
+import gallop3 from '../assets/sprites/gallop_3.png';
+import gallop4 from '../assets/sprites/gallop_4.png';
+import gallop5 from '../assets/sprites/gallop_5.png';
+import poseAir from '../assets/sprites/pose_air.png';
+import poseLand from '../assets/sprites/pose_land.png';
+import poseUphill from '../assets/sprites/pose_uphill.png';
+import poseDownhill from '../assets/sprites/pose_downhill.png';
+import poseWarning from '../assets/sprites/pose_warning.png';
+import poseTired from '../assets/sprites/pose_tired.png';
 import bgMeadow from '../assets/bg_meadow.jpg';
 
 function loadImage(src) {
@@ -20,14 +28,27 @@ export function loadGameSprites() {
   if (cachedPromise) return cachedPromise;
 
   cachedPromise = Promise.all([
-    loadImage(alanDogRun0),
-    loadImage(alanDogRun1),
-    loadImage(alanDogRun2),
-    loadImage(alanDogJump),
+    loadImage(gallop0),
+    loadImage(gallop1),
+    loadImage(gallop2),
+    loadImage(gallop3),
+    loadImage(gallop4),
+    loadImage(gallop5),
+    loadImage(poseAir),
+    loadImage(poseLand),
+    loadImage(poseUphill),
+    loadImage(poseDownhill),
+    loadImage(poseWarning),
+    loadImage(poseTired),
     loadImage(bgMeadow),
-  ]).then(([r0, r1, r2, jmp, bg]) => ({
-    alanDogRun: [r0, r1, r2].filter(Boolean),
-    alanDogJump: jmp,
+  ]).then(([g0, g1, g2, g3, g4, g5, air, land, uphill, downhill, warning, tired, bg]) => ({
+    gallop: [g0, g1, g2, g3, g4, g5].filter(Boolean),
+    poseAir: air,
+    poseLand: land,
+    poseUphill: uphill,
+    poseDownhill: downhill,
+    poseWarning: warning,
+    poseTired: tired,
     backgrounds: {
       meadow: bg,
       park_stage_1: bg,

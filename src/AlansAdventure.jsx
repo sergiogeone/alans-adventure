@@ -341,13 +341,10 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
             });
           });
 
-          animStateRef.current = {
-            isGrounded: stepRes.isGrounded,
-            stridePhase: stepRes.stridePhase,
-            leanAngle: stepRes.leanAngle,
-            actualDx: stepRes.actualDx,
-          };
-          w.distance = Math.max(w.distance, stepRes.meters);
+          const wasGrounded = animStateRef.current.isGrounded;
+          if (!wasGrounded && stepRes.isGrounded) {
+            animStateRef.current.justLandedUntil = now + 220;
+          }
 
           if (stepRes.nearFlip) {
             tipWarningUntilRef.current = Math.max(tipWarningUntilRef.current, now + 600);
@@ -360,6 +357,18 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
             0,
             w.energy - w.stats.energyDrainPerSec * drainMult * (dtMs / 1000)
           );
+
+          const isLowEnergy = w.energy < w.stats.maxEnergy * 0.25;
+          animStateRef.current = {
+            ...animStateRef.current,
+            isGrounded: stepRes.isGrounded,
+            stridePhase: stepRes.stridePhase,
+            leanAngle: stepRes.leanAngle,
+            actualDx: stepRes.actualDx,
+            tipWarning: isTipWarning,
+            lowEnergy: isLowEnergy,
+          };
+          w.distance = Math.max(w.distance, stepRes.meters);
 
           if (w.energy <= 0 && !w.ended) {
             w.ended = true;
@@ -430,6 +439,9 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
             stridePhase: animStateRef.current.stridePhase,
             leanAngle: animStateRef.current.leanAngle,
             actualDx: animStateRef.current.actualDx,
+            tipWarning: Boolean(animStateRef.current.tipWarning),
+            lowEnergy: Boolean(animStateRef.current.lowEnergy),
+            justLanded: now < (animStateRef.current.justLandedUntil || 0),
           });
         } else {
           // Idle preview background before first run
