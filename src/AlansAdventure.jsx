@@ -354,9 +354,11 @@ export default function AlansAdventure() {
     <div
       style={{
         position: 'relative',
-        width: '100vw',
-        height: '100vh',
+        width: '100%',
+        height: 'min(78vh, 640px)',
+        minHeight: 460,
         overflow: 'hidden',
+        borderRadius: 16,
         fontFamily: 'system-ui, -apple-system, sans-serif',
         background: '#0f172a',
         color: '#f8fafc',
