@@ -65,11 +65,13 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
   const stomachLvl = upgrades.stomach || 1;
 
   const stats = {
-    maxWheelSpeed: 0.34 + (gallopLvl - 1) * 0.032,
-    accelRate: 0.014 + (gallopLvl - 1) * 0.0022,
-    airTorque: 0.0032 + (pawsLvl - 1) * 0.0002,
-    suspensionStiffness: 0.24 + (pawsLvl - 1) * 0.025,
-    suspensionDamping: 0.32 + (pawsLvl - 1) * 0.035,
+    maxWheelSpeed: 0.88 + (gallopLvl - 1) * 0.085,
+    accelRate: 0.06 + (gallopLvl - 1) * 0.009,
+    driveForce: 0.014 + (gallopLvl - 1) * 0.0022,
+    maxLinearSpeed: 13.5 + (gallopLvl - 1) * 1.25,
+    airTorque: 0.0042 + (pawsLvl - 1) * 0.0003,
+    suspensionStiffness: 0.28 + (pawsLvl - 1) * 0.025,
+    suspensionDamping: 0.35 + (pawsLvl - 1) * 0.035,
     wheelFriction: Math.min(1.8, biome.baseFriction + (clawsLvl - 1) * 0.09),
     maxEnergy: 100 + (stomachLvl - 1) * 14,
     energyDrainPerSec: Math.max(3.2, 6.2 - (stomachLvl - 1) * 0.22),
@@ -287,33 +289,49 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
       );
       const targetFront = Math.min(
         stats.maxWheelSpeed,
-        frontWheel.angularVelocity + stats.accelRate * 0.9
+        frontWheel.angularVelocity + stats.accelRate
       );
       Body.setAngularVelocity(rearWheel, targetRear);
       Body.setAngularVelocity(frontWheel, targetFront);
 
-      if (!isGrounded) {
+      if (isGrounded) {
+        if (chassis.velocity.x < stats.maxLinearSpeed) {
+          const fx = Math.cos(chassis.angle) * stats.driveForce;
+          const fy = Math.sin(chassis.angle) * stats.driveForce;
+          Body.applyForce(chassis, chassis.position, { x: fx, y: fy });
+        }
+        // Prevent instant standing-start backward flip on flat ground
+        if (chassis.angle < -0.5 && chassis.angularVelocity < 0) {
+          Body.setAngularVelocity(chassis, chassis.angularVelocity * 0.5);
+        }
+      } else {
         Body.setAngularVelocity(
           chassis,
-          Math.max(-0.14, chassis.angularVelocity - stats.airTorque * 3.5)
+          Math.max(-0.15, chassis.angularVelocity - stats.airTorque * 3.5)
         );
       }
     } else if (input.brake) {
       const targetRear = Math.max(
         -stats.maxWheelSpeed * 0.7,
-        rearWheel.angularVelocity - stats.accelRate * 1.05
+        rearWheel.angularVelocity - stats.accelRate * 1.1
       );
       const targetFront = Math.max(
         -stats.maxWheelSpeed * 0.7,
-        frontWheel.angularVelocity - stats.accelRate * 1.05
+        frontWheel.angularVelocity - stats.accelRate * 1.1
       );
       Body.setAngularVelocity(rearWheel, targetRear);
       Body.setAngularVelocity(frontWheel, targetFront);
 
-      if (!isGrounded) {
+      if (isGrounded) {
+        if (chassis.velocity.x > -stats.maxLinearSpeed * 0.5) {
+          const fx = -Math.cos(chassis.angle) * stats.driveForce * 0.85;
+          const fy = -Math.sin(chassis.angle) * stats.driveForce * 0.85;
+          Body.applyForce(chassis, chassis.position, { x: fx, y: fy });
+        }
+      } else {
         Body.setAngularVelocity(
           chassis,
-          Math.min(0.14, chassis.angularVelocity + stats.airTorque * 3.5)
+          Math.min(0.15, chassis.angularVelocity + stats.airTorque * 3.5)
         );
       }
     }
