@@ -176,23 +176,25 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
       onPickup: (item) => {
         if (!worldRef.current || worldRef.current.ended) return;
         if (item.type === 'coin') {
+          const val = item.value || 10;
           sfx.playCoin();
-          worldRef.current.runCoins += 10;
+          worldRef.current.runCoins += val;
           popupsRef.current.push({
             x: item.x,
             y: item.y - 10,
-            text: '+10',
+            text: `+${val}`,
             color: '#fde047',
             life: 1.0,
           });
         } else if (item.type === 'bone') {
           sfx.playBone();
+          const wasLow = worldRef.current.energy < worldRef.current.stats.maxEnergy * 0.5;
           worldRef.current.bonesCollected += 1;
           worldRef.current.energy = worldRef.current.stats.maxEnergy;
           popupsRef.current.push({
             x: item.x,
             y: item.y - 12,
-            text: '¡ENERGÍA FULL!',
+            text: wasLow ? '¡ENERGÍA FULL!' : '+ENERGÍA',
             color: '#86efac',
             life: 1.2,
           });
@@ -203,6 +205,8 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
     world.ended = false;
     world.runCoins = 0;
     world.bonesCollected = 0;
+    world.lastFlipAt = 0;
+    world.flipCombo = 0;
     world.distance = 0;
     world.energy = world.stats.maxEnergy;
     worldRef.current = world;
@@ -321,15 +325,19 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
 
         const w = worldRef.current;
         if (w && screen === 'playing' && !w.ended && !isMobilePortrait && !paused) {
-          const stepRes = w.step(dtMs, inputRef.current, (flipType) => {
+          const stepRes = w.step(dtMs, inputRef.current, () => {
             sfx.playFlip();
-            w.runCoins += 50;
+            const isChain = w.lastFlipAt > 0 && now - w.lastFlipAt <= 4000;
+            w.flipCombo = isChain ? w.flipCombo + 1 : 1;
+            w.lastFlipAt = now;
+            const bonus = 50 * w.flipCombo;
+            w.runCoins += bonus;
             popupsRef.current.push({
               x: w.chassis.position.x,
               y: w.chassis.position.y - 75,
-              text: `${flipType}! +50`,
+              text: w.flipCombo > 1 ? `¡VOLTERETA x${w.flipCombo}! +${bonus}` : `¡VOLTERETA! +${bonus}`,
               color: '#f472b6',
-              life: 1.3,
+              life: 1.4,
             });
           });
 
@@ -926,9 +934,21 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
             <h2 style={{ margin: '0 0 6px', fontSize: 26, fontWeight: 900 }}>
               {screen === 'victory' ? '¡Fase Completada!' : '¡Fin de la carrera!'}
             </h2>
-            <p style={{ margin: '0 0 16px', fontSize: 13, color: '#cbd5e1' }}>
+            <div
+              style={{
+                display: 'inline-block',
+                margin: '0 0 14px',
+                padding: '4px 12px',
+                borderRadius: 999,
+                background: 'rgba(239, 68, 68, 0.2)',
+                border: '1.5px solid #f87171',
+                fontSize: 13,
+                fontWeight: 800,
+                color: '#fecaca',
+              }}
+            >
               {hud.reason}
-            </p>
+            </div>
 
             <div
               style={{

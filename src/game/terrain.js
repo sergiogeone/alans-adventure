@@ -71,15 +71,25 @@ export function getTerrainY(x, biomeId = 'meadow') {
   const meters = dist / PIXELS_PER_METER;
   // Smooth ramp-in over the first 40 meters so spawn & start are always clean
   const intro = Math.min(1, meters / 40);
-  // Progressive difficulty factor (caps gently so it stays playable)
-  const difficulty = 1 + Math.min(1.35, meters / 900);
+
+  // Rhythm: alternating ~65m breath stretches and ~115m hard hill stretches every 180m
+  const cyclePos = meters % 180;
+  // Smooth blend between 0.55 (breath) and 1.25 (hard hills)
+  const rhythmAmp =
+    cyclePos < 65
+      ? 0.58 + 0.15 * Math.sin((cyclePos / 65) * Math.PI)
+      : 1.05 + 0.35 * Math.sin(((cyclePos - 65) / 115) * Math.PI);
+
+  // Teeth after 250m: steeper climbs and sharper launch crests
+  const post250 = meters > 250 ? Math.min(1.35, (meters - 250) / 180) : 0;
+  const difficulty = (1 + Math.min(0.85, meters / 600)) * rhythmAmp * (1 + post250 * 0.48);
 
   const seedOffset = (hashString(biomeId) % 1000) * 0.13;
 
-  const wave1 = Math.sin(dist * 0.0022 + seedOffset) * 75 * difficulty;
-  const wave2 = Math.sin(dist * 0.0057 + seedOffset * 1.7) * 38 * difficulty;
-  const wave3 = Math.sin(dist * 0.0125 + seedOffset * 2.3) * 16;
-  const gentleSlope = Math.sin(dist * 0.0007) * 60;
+  const wave1 = Math.sin(dist * 0.0024 + seedOffset) * 76 * difficulty;
+  const wave2 = Math.sin(dist * 0.0062 + seedOffset * 1.7) * 40 * difficulty;
+  const wave3 = Math.sin(dist * 0.0135 + seedOffset * 2.3) * (16 + post250 * 14);
+  const gentleSlope = Math.sin(dist * 0.0008) * 55;
 
   return baseY + intro * (wave1 + wave2 + wave3 + gentleSlope);
 }
@@ -103,12 +113,15 @@ export function generateChunk(chunkIdx, biomeId = 'meadow') {
   const pickups = [];
   if (chunkIdx >= 1) {
     const rng = mulberry32(hashString(`${biomeId}:chunk:${chunkIdx}`));
+    const metersStart = (startX - 120) / PIXELS_PER_METER;
 
-    // Deterministic bone placement: 1 bone every chunk (~30m), slightly rarer later
-    const boneChance = chunkIdx < 6 ? 1 : 0.82;
-    if (rng() < boneChance) {
-      const bx = startX + 180 + rng() * (CHUNK_WIDTH - 360);
-      const by = getTerrainY(bx, biomeId) - 42;
+    // Spaced bones: ~1 every 4 chunks (120m) early, every 5 chunks (150m) after 300m
+    // Placed high on crests/jumps after 300m so you must actively seek them
+    const boneInterval = metersStart >= 300 ? 5 : 4;
+    if (chunkIdx % boneInterval === 0) {
+      const bx = startX + 260 + rng() * (CHUNK_WIDTH - 520);
+      const lift = metersStart >= 300 ? 88 + rng() * 28 : 44;
+      const by = getTerrainY(bx, biomeId) - lift;
       pickups.push({
         id: `bone-${chunkIdx}`,
         type: 'bone',
@@ -118,16 +131,31 @@ export function generateChunk(chunkIdx, biomeId = 'meadow') {
       });
     }
 
-    // Deterministic coin arc (3 to 5 coins)
-    const arcCount = 3 + Math.floor(rng() * 3);
-    const arcStartX = startX + 120 + rng() * (CHUNK_WIDTH - 420);
-    for (let i = 0; i < arcCount; i++) {
-      const cx = arcStartX + i * 44;
-      const arcLift = Math.sin((i / Math.max(1, arcCount - 1)) * Math.PI) * 28;
-      const cy = getTerrainY(cx, biomeId) - 38 - arcLift;
+    // Fewer coins on safe route; more in high aerial arcs (worth +15 vs +5)
+    const isAerialArc = rng() < 0.45;
+    if (isAerialArc) {
+      const arcCount = 3;
+      const arcStartX = startX + 200 + rng() * (CHUNK_WIDTH - 480);
+      for (let i = 0; i < arcCount; i++) {
+        const cx = arcStartX + i * 52;
+        const arcLift = 92 + Math.sin((i / (arcCount - 1)) * Math.PI) * 34;
+        const cy = getTerrainY(cx, biomeId) - arcLift;
+        pickups.push({
+          id: `coin-${chunkIdx}-${i}`,
+          type: 'coin',
+          value: 15,
+          x: cx,
+          y: cy,
+          collected: false,
+        });
+      }
+    } else if (chunkIdx % 2 === 1) {
+      const cx = startX + 240 + rng() * (CHUNK_WIDTH - 480);
+      const cy = getTerrainY(cx, biomeId) - 36;
       pickups.push({
-        id: `coin-${chunkIdx}-${i}`,
+        id: `coin-${chunkIdx}-0`,
         type: 'coin',
+        value: 5,
         x: cx,
         y: cy,
         collected: false,

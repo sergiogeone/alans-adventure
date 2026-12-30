@@ -74,7 +74,7 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
     suspensionDamping: 0.35 + (pawsLvl - 1) * 0.035,
     wheelFriction: Math.min(1.8, biome.baseFriction + (clawsLvl - 1) * 0.09),
     maxEnergy: 100 + (stomachLvl - 1) * 14,
-    energyDrainPerSec: Math.max(3.2, 6.2 - (stomachLvl - 1) * 0.22),
+    energyDrainPerSec: Math.max(4.0, 5.8 - (stomachLvl - 1) * 0.22),
   };
 
   const group = Body.nextGroup(true);
@@ -319,11 +319,14 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
           const fy = Math.sin(chassis.angle) * stats.driveForce;
           Body.applyForce(chassis, chassis.position, { x: fx, y: fy });
         }
-        // Keep dog planted on flat/gentle ground; only allow progressive wheelie on steep climbs
-        if (chassis.angle > -0.35 && chassis.angle < 0.45) {
+        // Keep dog planted on flat/gentle ground; lift nose progressively on steep climbs if holding GAS
+        if (chassis.angle > -0.26 && chassis.angle < 0.45) {
           Body.setAngularVelocity(chassis, chassis.angularVelocity * 0.78);
-        } else if (chassis.angle <= -0.35 && chassis.angularVelocity < 0) {
-          Body.setAngularVelocity(chassis, chassis.angularVelocity * 0.85);
+        } else if (chassis.angle <= -0.26) {
+          Body.setAngularVelocity(
+            chassis,
+            Math.max(-0.06, chassis.angularVelocity - 0.0026)
+          );
         }
       } else {
         // Progressive, controllable air rotation for balancing & flips
