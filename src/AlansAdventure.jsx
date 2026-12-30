@@ -74,6 +74,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
   const inputRef = useRef({ gas: false, brake: false });
   const popupsRef = useRef([]);
   const passedRivalsRef = useRef(new Set());
+  const tipWarningUntilRef = useRef(0);
 
   const [save, setSave] = useState(loadSave);
   const [biomeId, setBiomeId] = useState('meadow');
@@ -92,6 +93,8 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
     maxEnergy: 100,
     reason: '',
     nextRival: null,
+    nextRivalGap: null,
+    tipWarning: false,
   });
 
   useEffect(() => {
@@ -144,16 +147,17 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
     sfx.ensureCtx();
     popupsRef.current = [];
     passedRivalsRef.current = new Set();
+    tipWarningUntilRef.current = 0;
     inputRef.current = { gas: false, brake: false };
 
     const world = createGameWorld({
       biomeId,
       upgrades: save.upgrades,
-      onCrash: (reason) => {
+      onCrash: () => {
         if (!worldRef.current || worldRef.current.ended) return;
         worldRef.current.ended = true;
         sfx.playCrash();
-        finishRun('gameover', reason);
+        finishRun('gameover', '¡Vuelco!');
       },
       onPickup: (item) => {
         if (!worldRef.current || worldRef.current.ended) return;
@@ -194,6 +198,8 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
       maxEnergy: world.stats.maxEnergy,
       reason: '',
       nextRival: null,
+      nextRivalGap: null,
+      tipWarning: false,
     });
     setShowGarage(false);
     setScreen('playing');
@@ -205,6 +211,10 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
       if (!w) return;
       const dist = w.distance || 0;
       const earned = w.runCoins || 0;
+      const upcoming = getNextFiveRivals(dist, biomeId);
+      const nextRivalGap = upcoming.length > 0
+        ? { name: upcoming[0].name, remaining: upcoming[0].distance - dist }
+        : null;
 
       setSave((prev) => ({
         ...prev,
@@ -220,6 +230,8 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
         distance: dist,
         runCoins: earned,
         reason,
+        nextRivalGap,
+        tipWarning: false,
       }));
       setScreen(targetScreen);
     },
@@ -296,6 +308,11 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
           };
           w.distance = Math.max(w.distance, stepRes.meters);
 
+          if (stepRes.nearFlip) {
+            tipWarningUntilRef.current = Math.max(tipWarningUntilRef.current, now + 600);
+          }
+          const isTipWarning = now < tipWarningUntilRef.current;
+
           // Drain energy (slightly faster when accelerating)
           const drainMult = inputRef.current.gas ? 1.25 : 0.85;
           w.energy = Math.max(
@@ -306,7 +323,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
           if (w.energy <= 0 && !w.ended) {
             w.ended = true;
             sfx.playCrash();
-            finishRun('gameover', '¡Te has quedado sin huesos!');
+            finishRun('gameover', 'Sin energía');
           }
 
           // Closed stage finish check
@@ -344,14 +361,16 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
             .map((p) => ({ ...p, y: p.y - 0.7, life: p.life - 0.018 }))
             .filter((p) => p.life > 0);
 
-          setHud({
+          setHud((prev) => ({
+            ...prev,
             distance: w.distance,
             runCoins: w.runCoins,
             energy: w.energy,
             maxEnergy: w.stats.maxEnergy,
             reason: '',
             nextRival: upcomingRival,
-          });
+            tipWarning: isTipWarning,
+          }));
         }
 
         if (w) {
@@ -523,6 +542,40 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
           </button>
         </div>
       </div>
+
+      {/* Tip-Over Warning Border & Badge */}
+      {screen === 'playing' && hud.tipWarning && (
+        <>
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              boxShadow: 'inset 0 0 0 7px rgba(239, 68, 68, 0.92)',
+              pointerEvents: 'none',
+              zIndex: 15,
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              top: 102,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              background: 'rgba(239, 68, 68, 0.95)',
+              border: '2px solid #fef08a',
+              borderRadius: 999,
+              padding: '5px 14px',
+              fontWeight: 900,
+              fontSize: 13,
+              color: '#ffffff',
+              pointerEvents: 'none',
+              zIndex: 16,
+            }}
+          >
+            ⚠️ ¡CUIDADO, VUELCO!
+          </div>
+        </>
+      )}
 
       {/* Upcoming Rival Countdown Pill */}
       {screen === 'playing' && hud.nextRival && (
@@ -791,7 +844,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr',
                 gap: 10,
-                marginBottom: 18,
+                marginBottom: 12,
               }}
             >
               <div style={statBoxStyle}>
@@ -806,6 +859,23 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
                   +{hud.runCoins}
                 </div>
               </div>
+            </div>
+
+            <div
+              style={{
+                background: '#0f172a',
+                border: '1.5px solid #334155',
+                borderRadius: 12,
+                padding: '8px 12px',
+                fontSize: 12,
+                fontWeight: 700,
+                color: hud.nextRivalGap ? '#fca5a5' : '#86efac',
+                marginBottom: 16,
+              }}
+            >
+              {hud.nextRivalGap
+                ? `Te faltaron ${hud.nextRivalGap.remaining} m para alcanzar a ${hud.nextRivalGap.name}`
+                : '¡Superaste a todos los rivales de este circuito!'}
             </div>
 
             <div style={{ display: 'flex', gap: 10 }}>

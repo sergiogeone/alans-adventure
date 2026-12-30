@@ -89,6 +89,7 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
     restitution: 0.05,
     label: 'dog-chassis',
   });
+  Body.setInertia(chassis, chassis.inertia * 1.8);
 
   const rearWheel = Bodies.circle(startX - 25, groundY - 16, 15, {
     collisionFilter: { group },
@@ -275,12 +276,22 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
   let airRotationAccum = 0;
   let lastChassisAngle = chassis.angle;
   let stridePhase = 0;
+  let airTimeSec = 0;
 
   function step(dtMs, input, onFlip) {
     const dtSec = Math.min(0.033, dtMs / 1000);
     ensureChunksAround(chassis.position.x);
 
     const isGrounded = wheelsGrounded > 0;
+    if (isGrounded) {
+      airTimeSec = 0;
+    } else {
+      airTimeSec += dtSec;
+    }
+    // Progressive air spin: gentle for the first 0.28s off a crest, then ramps up for intentional flips
+    const airRamp = Math.min(1, Math.max(0.2, (airTimeSec - 0.12) / 0.45));
+    const maxAirSpin = 0.068 * airRamp;
+    const airStepTorque = stats.airTorque * 1.15 * airRamp;
 
     if (input.gas) {
       const targetRear = Math.min(
@@ -300,24 +311,25 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
           const fy = Math.sin(chassis.angle) * stats.driveForce;
           Body.applyForce(chassis, chassis.position, { x: fx, y: fy });
         }
-        // Prevent instant standing-start backward flip on flat ground
-        if (chassis.angle < -0.5 && chassis.angularVelocity < 0) {
-          Body.setAngularVelocity(chassis, chassis.angularVelocity * 0.5);
+        // Keep dog planted on flat/gentle ground; only allow progressive wheelie on steep climbs
+        if (chassis.angle > -0.35 && chassis.angle < 0.45) {
+          Body.setAngularVelocity(chassis, chassis.angularVelocity * 0.78);
+        } else if (chassis.angle <= -0.35 && chassis.angularVelocity < 0) {
+          Body.setAngularVelocity(chassis, chassis.angularVelocity * 0.85);
         }
       } else {
-        Body.setAngularVelocity(
-          chassis,
-          Math.max(-0.15, chassis.angularVelocity - stats.airTorque * 3.5)
-        );
+        // Progressive, controllable air rotation for balancing & flips
+        const targetAirSpin = Math.max(-maxAirSpin, chassis.angularVelocity - airStepTorque);
+        Body.setAngularVelocity(chassis, targetAirSpin);
       }
     } else if (input.brake) {
       const targetRear = Math.max(
         -stats.maxWheelSpeed * 0.7,
-        rearWheel.angularVelocity - stats.accelRate * 1.1
+        rearWheel.angularVelocity - stats.accelRate * 1.05
       );
       const targetFront = Math.max(
         -stats.maxWheelSpeed * 0.7,
-        frontWheel.angularVelocity - stats.accelRate * 1.1
+        frontWheel.angularVelocity - stats.accelRate * 1.05
       );
       Body.setAngularVelocity(rearWheel, targetRear);
       Body.setAngularVelocity(frontWheel, targetFront);
@@ -328,20 +340,26 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
           const fy = -Math.sin(chassis.angle) * stats.driveForce * 0.85;
           Body.applyForce(chassis, chassis.position, { x: fx, y: fy });
         }
+        if (chassis.angle > -0.45 && chassis.angle < 0.35) {
+          Body.setAngularVelocity(chassis, chassis.angularVelocity * 0.78);
+        }
       } else {
-        Body.setAngularVelocity(
-          chassis,
-          Math.min(0.15, chassis.angularVelocity + stats.airTorque * 3.5)
-        );
+        const targetAirSpin = Math.min(maxAirSpin, chassis.angularVelocity + airStepTorque);
+        Body.setAngularVelocity(chassis, targetAirSpin);
       }
+    } else if (isGrounded) {
+      // Natural angular damping when coasting on the ground
+      Body.setAngularVelocity(chassis, chassis.angularVelocity * 0.88);
     }
 
+    // Reset collision counter right BEFORE Engine.update so collisionActive populates it for the next frame
+    wheelsGrounded = 0;
     Engine.update(engine, dtSec * 1000);
 
     // Flip tracking
     const deltaAngle = chassis.angle - lastChassisAngle;
     lastChassisAngle = chassis.angle;
-    if (!isGrounded) {
+    if (wheelsGrounded === 0) {
       airRotationAccum += deltaAngle;
     } else {
       if (Math.abs(airRotationAccum) >= Math.PI * 1.65) {
@@ -350,7 +368,6 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
       }
       airRotationAccum = 0;
     }
-    wheelsGrounded = 0;
 
     // Advance dog gallop animation phase based on horizontal speed
     const speed = Math.abs(chassis.velocity.x);
@@ -371,11 +388,14 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
     }
 
     const meters = Math.max(0, Math.floor((chassis.position.x - startX) / PIXELS_PER_METER));
+    const normAngle = Math.atan2(Math.sin(chassis.angle), Math.cos(chassis.angle));
     return {
       meters,
       speedKmh: Math.round(speed * 6.5),
       isGrounded,
       stridePhase,
+      angle: normAngle,
+      nearFlip: Math.abs(normAngle) > 0.72,
     };
   }
 

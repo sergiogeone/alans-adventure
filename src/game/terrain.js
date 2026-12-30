@@ -69,8 +69,8 @@ export function getTerrainY(x, biomeId = 'meadow') {
 
   const dist = x - 180;
   const meters = dist / PIXELS_PER_METER;
-  // Smooth ramp-in over the first 25 meters so spawn is always gentle
-  const intro = Math.min(1, meters / 25);
+  // Smooth ramp-in over the first 40 meters so spawn & start are always clean
+  const intro = Math.min(1, meters / 40);
   // Progressive difficulty factor (caps gently so it stays playable)
   const difficulty = 1 + Math.min(1.35, meters / 900);
 
