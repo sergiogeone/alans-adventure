@@ -66,10 +66,10 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
 
   const stats = {
     maxWheelSpeed: 0.34 + (gallopLvl - 1) * 0.032,
-    accelRate: 0.022 + (gallopLvl - 1) * 0.0028,
+    accelRate: 0.014 + (gallopLvl - 1) * 0.0022,
     airTorque: 0.0032 + (pawsLvl - 1) * 0.0002,
-    suspensionStiffness: 0.22 + (pawsLvl - 1) * 0.025,
-    suspensionDamping: 0.28 + (pawsLvl - 1) * 0.035,
+    suspensionStiffness: 0.24 + (pawsLvl - 1) * 0.025,
+    suspensionDamping: 0.32 + (pawsLvl - 1) * 0.035,
     wheelFriction: Math.min(1.8, biome.baseFriction + (clawsLvl - 1) * 0.09),
     maxEnergy: 100 + (stomachLvl - 1) * 14,
     energyDrainPerSec: Math.max(3.2, 6.2 - (stomachLvl - 1) * 0.22),
@@ -79,29 +79,30 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
   const startX = 120;
   const groundY = getTerrainY(startX, biomeId);
 
-  const chassis = Bodies.rectangle(startX, groundY - 38, 72, 22, {
+  const chassis = Bodies.rectangle(startX, groundY - 38, 76, 22, {
     collisionFilter: { group },
-    density: 0.0024,
+    density: 0.0036,
     friction: 0.2,
+    frictionAir: 0.02,
     restitution: 0.05,
     label: 'dog-chassis',
   });
 
-  const rearWheel = Bodies.circle(startX - 24, groundY - 16, 15, {
+  const rearWheel = Bodies.circle(startX - 25, groundY - 16, 15, {
     collisionFilter: { group },
     friction: stats.wheelFriction,
     frictionStatic: stats.wheelFriction * 1.35,
     restitution: 0.06,
-    density: 0.0026,
+    density: 0.0024,
     label: 'dog-wheel',
   });
 
-  const frontWheel = Bodies.circle(startX + 24, groundY - 16, 15, {
+  const frontWheel = Bodies.circle(startX + 25, groundY - 16, 15, {
     collisionFilter: { group },
     friction: stats.wheelFriction,
     frictionStatic: stats.wheelFriction * 1.35,
     restitution: 0.06,
-    density: 0.0026,
+    density: 0.0028,
     label: 'dog-wheel',
   });
 
