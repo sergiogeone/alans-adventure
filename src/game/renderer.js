@@ -13,6 +13,9 @@ export function renderGameFrame({
   rivals,
   timeSec,
   popups,
+  sprites,
+  isGrounded,
+  stridePhase,
 }) {
   const biome = BIOMES[biomeId] || BIOMES.meadow;
   const { chassis, rearWheel, frontWheel, loadedChunks } = world;
@@ -20,24 +23,34 @@ export function renderGameFrame({
   const camX = chassis.position.x - width * 0.28;
   const camY = chassis.position.y - height * 0.54;
 
-  // 1. Sky gradient (HCR2 vibrant look)
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-  skyGrad.addColorStop(0, biome.skyTop);
-  skyGrad.addColorStop(1, biome.skyBottom);
-  ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, width, height);
-
-  // 2. Parallax clouds
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-  for (let i = 0; i < 6; i++) {
-    const cx = ((i * 340 - camX * 0.12) % (width + 300) + width + 300) % (width + 300) - 150;
-    const cy = 55 + (i % 3) * 42;
-    drawCloud(ctx, cx, cy, 0.8 + (i % 2) * 0.25);
+  // 1. Fixed-scene seamless scrolling background (Fuyu's Sky Run style)
+  const bgImg = sprites?.backgrounds?.[biomeId];
+  if (bgImg) {
+    const scale = height / bgImg.height;
+    const bgW = Math.ceil(bgImg.width * scale);
+    const period = bgW * 2;
+    const scroll = Math.max(0, camX * 0.22);
+    const offset = Math.round(scroll % period);
+    for (let tileIdx = -1; tileIdx < 4; tileIdx++) {
+      const tx = -offset + tileIdx * bgW;
+      if (tx + bgW < 0 || tx > width) continue;
+      if (Math.abs(tileIdx) % 2 === 1) {
+        ctx.save();
+        ctx.translate(tx + bgW, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(bgImg, 0, 0, bgW, height);
+        ctx.restore();
+      } else {
+        ctx.drawImage(bgImg, tx, 0, bgW, height);
+      }
+    }
+  } else {
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+    skyGrad.addColorStop(0, biome.skyTop);
+    skyGrad.addColorStop(1, biome.skyBottom);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, height);
   }
-
-  // 3. Parallax distant hills
-  drawParallaxHills(ctx, width, height, camX * 0.2, biome.hillFar, height * 0.62, 55, 0.004);
-  drawParallaxHills(ctx, width, height, camX * 0.42, biome.hillMid, height * 0.72, 42, 0.007);
 
   ctx.save();
   ctx.translate(-camX, -camY);
@@ -120,7 +133,7 @@ export function renderGameFrame({
   }
 
   // 8. Dog & Alan!
-  drawDogAndAlan(ctx, world, timeSec);
+  drawDogAndAlan(ctx, world, timeSec, sprites, isGrounded, stridePhase);
 
   // 9. Floating world popups (+10, BACKFLIP!, ¡SUPERADO!)
   for (const p of popups) {
@@ -273,7 +286,7 @@ function drawFinishArch(ctx, x, y) {
   ctx.restore();
 }
 
-function drawDogAndAlan(ctx, world, timeSec) {
+function drawDogAndAlan(ctx, world, timeSec, sprites, isGrounded, stridePhase) {
   const { chassis, rearWheel, frontWheel } = world;
   const angle = chassis.angle;
 
@@ -282,6 +295,23 @@ function drawDogAndAlan(ctx, world, timeSec) {
   ctx.rotate(angle);
 
   const speed = Math.hypot(chassis.velocity.x, chassis.velocity.y);
+  if (sprites && sprites.alanDogRun && sprites.alanDogRun.length > 0) {
+    const frameIdx = speed < 0.4 ? 0 : Math.floor(stridePhase * 0.45) % sprites.alanDogRun.length;
+    const sprite = !isGrounded && sprites.alanDogJump
+      ? sprites.alanDogJump
+      : sprites.alanDogRun[frameIdx];
+    if (sprite) {
+      ctx.drawImage(sprite, -sprite.width / 2, -sprite.height / 2 - 14);
+      ctx.restore();
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.beginPath();
+      ctx.arc(rearWheel.position.x, rearWheel.position.y + 13, 8, 0, Math.PI * 2);
+      ctx.arc(frontWheel.position.x, frontWheel.position.y + 13, 8, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+  }
+
   const gallopWave = Math.sin(timeSec * (8 + speed * 1.4));
 
   // --- DOG ---

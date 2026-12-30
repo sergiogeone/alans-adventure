@@ -3,8 +3,12 @@ import {
   Bone,
   Coins,
   Flag,
+  Maximize2,
+  Minimize2,
   Play,
   RotateCcw,
+  RotateCw,
+  Smartphone,
   Trophy,
   Volume2,
   VolumeX,
@@ -21,6 +25,7 @@ import {
   getUpgradeCost,
 } from './game/physics.js';
 import { renderGameFrame } from './game/renderer.js';
+import { loadGameSprites } from './game/sprites.js';
 import { sfx } from './game/sfx.js';
 
 const STORAGE_KEY = 'alans_adventure_save_v1';
@@ -54,9 +59,18 @@ function loadSave() {
   }
 }
 
-export default function AlansAdventure() {
+function checkMobilePortrait() {
+  if (typeof window === 'undefined') return false;
+  const isCoarse = window.matchMedia?.('(pointer: coarse)')?.matches || 'ontouchstart' in window;
+  return isCoarse && window.innerHeight > window.innerWidth;
+}
+
+export default function AlansAdventure({ onToggleFullscreen, isFullscreen: externalFullscreen } = {}) {
+  const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const worldRef = useRef(null);
+  const spritesRef = useRef(null);
+  const animStateRef = useRef({ isGrounded: true, stridePhase: 0 });
   const inputRef = useRef({ gas: false, brake: false });
   const popupsRef = useRef([]);
   const passedRivalsRef = useRef(new Set());
@@ -66,6 +80,10 @@ export default function AlansAdventure() {
   const [screen, setScreen] = useState('menu'); // 'menu' | 'playing' | 'gameover' | 'victory'
   const [showGarage, setShowGarage] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [nativeFullscreen, setNativeFullscreen] = useState(false);
+  const [isMobilePortrait, setIsMobilePortrait] = useState(checkMobilePortrait);
+
+  const isFullscreen = externalFullscreen !== undefined ? externalFullscreen : nativeFullscreen;
 
   const [hud, setHud] = useState({
     distance: 0,
@@ -75,6 +93,38 @@ export default function AlansAdventure() {
     reason: '',
     nextRival: null,
   });
+
+  useEffect(() => {
+    loadGameSprites().then((loaded) => {
+      if (loaded) spritesRef.current = loaded;
+    });
+  }, []);
+
+  useEffect(() => {
+    const onResize = () => setIsMobilePortrait(checkMobilePortrait());
+    const onFsChange = () => setNativeFullscreen(Boolean(document.fullscreenElement));
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      document.removeEventListener('fullscreenchange', onFsChange);
+    };
+  }, []);
+
+  const handleToggleFullscreen = useCallback(() => {
+    if (onToggleFullscreen) {
+      onToggleFullscreen();
+    } else if (containerRef.current) {
+      if (!document.fullscreenElement) {
+        containerRef.current.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+    window.screen?.orientation?.lock?.('landscape').catch(() => {});
+  }, [onToggleFullscreen]);
 
   useEffect(() => {
     try {
@@ -227,7 +277,7 @@ export default function AlansAdventure() {
         ctx.scale(dpr, dpr);
 
         const w = worldRef.current;
-        if (w && screen === 'playing' && !w.ended) {
+        if (w && screen === 'playing' && !w.ended && !isMobilePortrait) {
           const stepRes = w.step(dtMs, inputRef.current, (flipType) => {
             sfx.playFlip();
             w.runCoins += 50;
@@ -240,6 +290,10 @@ export default function AlansAdventure() {
             });
           });
 
+          animStateRef.current = {
+            isGrounded: stepRes.isGrounded,
+            stridePhase: stepRes.stridePhase,
+          };
           w.distance = Math.max(w.distance, stepRes.meters);
 
           // Drain energy (slightly faster when accelerating)
@@ -310,14 +364,26 @@ export default function AlansAdventure() {
             rivals,
             timeSec: now / 1000,
             popups: popupsRef.current,
+            sprites: spritesRef.current,
+            isGrounded: animStateRef.current.isGrounded,
+            stridePhase: animStateRef.current.stridePhase,
           });
         } else {
           // Idle preview background before first run
-          const grad = ctx.createLinearGradient(0, 0, 0, rect.height);
-          grad.addColorStop(0, biome.skyTop);
-          grad.addColorStop(1, biome.skyBottom);
-          ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, rect.width, rect.height);
+          const bgImg = spritesRef.current?.backgrounds?.[biomeId];
+          if (bgImg) {
+            const scale = rect.height / bgImg.height;
+            const bgW = Math.ceil(bgImg.width * scale);
+            for (let tx = 0; tx < rect.width; tx += bgW) {
+              ctx.drawImage(bgImg, tx, 0, bgW, rect.height);
+            }
+          } else {
+            const grad = ctx.createLinearGradient(0, 0, 0, rect.height);
+            grad.addColorStop(0, biome.skyTop);
+            grad.addColorStop(1, biome.skyBottom);
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, rect.width, rect.height);
+          }
         }
 
         ctx.restore();
@@ -328,7 +394,7 @@ export default function AlansAdventure() {
 
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [biomeId, screen, save.bestByBiome, finishRun]);
+  }, [biomeId, screen, save.bestByBiome, finishRun, isMobilePortrait]);
 
   const handleBuyUpgrade = (key) => {
     const lvl = save.upgrades[key] || 1;
@@ -352,13 +418,14 @@ export default function AlansAdventure() {
 
   return (
     <div
+      ref={containerRef}
       style={{
         position: 'relative',
         width: '100%',
-        height: 'min(78vh, 640px)',
-        minHeight: 460,
+        height: isFullscreen ? '100%' : 'min(78vh, 640px)',
+        minHeight: isFullscreen ? '100vh' : 420,
         overflow: 'hidden',
-        borderRadius: 16,
+        borderRadius: isFullscreen ? 0 : 16,
         fontFamily: 'system-ui, -apple-system, sans-serif',
         background: '#0f172a',
         color: '#f8fafc',
@@ -443,7 +510,15 @@ export default function AlansAdventure() {
         )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, pointerEvents: 'auto' }}>
-          <button onClick={toggleMute} style={iconBtnStyle} title="Silenciar">
+          <button
+            onClick={handleToggleFullscreen}
+            style={iconBtnStyle}
+            title={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+            aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+          >
+            {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+          </button>
+          <button onClick={toggleMute} style={iconBtnStyle} title={muted ? 'Activar sonido' : 'Silenciar'}>
             {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
           </button>
         </div>
@@ -758,6 +833,36 @@ export default function AlansAdventure() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {/* Mobile Portrait Lock Overlay */}
+      {isMobilePortrait && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 50,
+            background: 'rgba(15, 23, 42, 0.95)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            textAlign: 'center',
+            padding: 24,
+            gap: 14,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#facc15' }}>
+            <Smartphone size={40} style={{ transform: 'rotate(90deg)' }} />
+            <RotateCw size={28} />
+          </div>
+          <h3 style={{ margin: 0, fontSize: 20, fontWeight: 900 }}>
+            Gira tu móvil en horizontal
+          </h3>
+          <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1', maxWidth: 280 }}>
+            Alan&apos;s Adventure solo se puede jugar en modo apaisado (horizontal) para que tengas control total de los pedales.
+          </p>
         </div>
       )}
     </div>
