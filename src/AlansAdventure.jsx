@@ -30,6 +30,8 @@ import {
 import { renderGameFrame } from './game/renderer.js';
 import { loadGameSprites } from './game/sprites.js';
 import { sfx } from './game/sfx.js';
+import pedalBrakeImg from './assets/sprites/pedal_brake.png';
+import pedalGasImg from './assets/sprites/pedal_gas.png';
 
 const STORAGE_KEY = 'alans_adventure_save_v1';
 
@@ -745,11 +747,12 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
         </div>
       )}
 
-      {/* On-Screen Pedals */}
+      {/* On-Screen Pedals (Vertical HCR-style Sprites) */}
       {screen === 'playing' && (
         <>
           <button
             type="button"
+            aria-label="FRENO"
             onContextMenu={(e) => e.preventDefault()}
             onPointerDown={(e) => {
               e.preventDefault();
@@ -761,14 +764,27 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
             style={{
               ...pedalStyle,
               left: 'max(16px, env(safe-area-inset-left))',
-              bottom: 'max(14px, env(safe-area-inset-bottom))',
-              background: 'rgba(239, 68, 68, 0.88)',
+              bottom: 'max(12px, env(safe-area-inset-bottom))',
+              width: 82,
+              height: 128,
             }}
           >
-            <span style={{ pointerEvents: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}>FRENO</span>
+            <img
+              src={pedalBrakeImg}
+              alt="FRENO"
+              draggable={false}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'contain',
+                pointerEvents: 'none',
+                filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.45))',
+              }}
+            />
           </button>
           <button
             type="button"
+            aria-label="GAS"
             onContextMenu={(e) => e.preventDefault()}
             onPointerDown={(e) => {
               e.preventDefault();
@@ -780,11 +796,23 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
             style={{
               ...pedalStyle,
               right: 'max(16px, env(safe-area-inset-right))',
-              bottom: 'max(14px, env(safe-area-inset-bottom))',
-              background: 'rgba(34, 197, 94, 0.88)',
+              bottom: 'max(12px, env(safe-area-inset-bottom))',
+              width: 74,
+              height: 144,
             }}
           >
-            <span style={{ pointerEvents: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}>GAS</span>
+            <img
+              src={pedalGasImg}
+              alt="GAS"
+              draggable={false}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'contain',
+                pointerEvents: 'none',
+                filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.45))',
+              }}
+            />
           </button>
         </>
       )}
@@ -1344,15 +1372,10 @@ const iconBtnStyle = {
 
 const pedalStyle = {
   position: 'absolute',
-  width: 108,
-  height: 70,
-  borderRadius: 18,
-  border: '3px solid #ffffff',
-  color: '#ffffff',
-  fontWeight: 900,
-  fontSize: 15,
+  background: 'transparent',
+  border: 'none',
+  padding: 0,
   cursor: 'pointer',
-  boxShadow: '0 6px 18px rgba(0,0,0,0.4)',
   touchAction: 'none',
   userSelect: 'none',
   WebkitUserSelect: 'none',

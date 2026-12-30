@@ -1,6 +1,6 @@
 {
   "name": "alans-adventure",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Alan's Adventure — 2D physics hill-climb web game featuring Alan & his dog, deterministic biomes, and HCR2-style progression",
   "type": "module",
   "main": "src/index.js",

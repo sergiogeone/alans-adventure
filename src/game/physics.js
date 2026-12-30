@@ -331,27 +331,36 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
         Body.setAngularVelocity(chassis, targetAirSpin);
       }
     } else if (input.brake) {
-      const targetRear = Math.max(
-        -effectiveMaxWheelSpeed * 0.7,
-        rearWheel.angularVelocity - stats.accelRate * 1.05
-      );
-      const targetFront = Math.max(
-        -effectiveMaxWheelSpeed * 0.7,
-        frontWheel.angularVelocity - stats.accelRate * 1.05
-      );
-      Body.setAngularVelocity(rearWheel, targetRear);
-      Body.setAngularVelocity(frontWheel, targetFront);
-
       if (isGrounded) {
-        if (chassis.velocity.x > -effectiveMaxLinearSpeed * 0.5) {
-          const fx = -Math.cos(chassis.angle) * stats.driveForce * 0.85;
-          const fy = -Math.sin(chassis.angle) * stats.driveForce * 0.85;
+        if (chassis.velocity.x > 0.45) {
+          // Firmly brake forward motion and stabilize pitch
+          Body.setAngularVelocity(rearWheel, rearWheel.angularVelocity * 0.72);
+          Body.setAngularVelocity(frontWheel, frontWheel.angularVelocity * 0.72);
+          const fx = -Math.cos(chassis.angle) * stats.driveForce * 0.9;
+          const fy = -Math.sin(chassis.angle) * stats.driveForce * 0.9;
           Body.applyForce(chassis, chassis.position, { x: fx, y: fy });
+        } else {
+          // Very slow reverse only for extreme cases needing a little momentum
+          const reverseWheelLimit = -0.14;
+          const reverseAccel = stats.accelRate * 0.35;
+          Body.setAngularVelocity(
+            rearWheel,
+            Math.max(reverseWheelLimit, rearWheel.angularVelocity - reverseAccel)
+          );
+          Body.setAngularVelocity(
+            frontWheel,
+            Math.max(reverseWheelLimit, frontWheel.angularVelocity - reverseAccel)
+          );
+          if (chassis.velocity.x > -1.7) {
+            const fx = -Math.cos(chassis.angle) * stats.driveForce * 0.22;
+            const fy = -Math.sin(chassis.angle) * stats.driveForce * 0.22;
+            Body.applyForce(chassis, chassis.position, { x: fx, y: fy });
+          }
         }
-        if (chassis.angle > -0.45 && chassis.angle < 0.35) {
-          Body.setAngularVelocity(chassis, chassis.angularVelocity * stats.landingDamp);
-        }
+        // Stabilize pitch on the ground
+        Body.setAngularVelocity(chassis, chassis.angularVelocity * Math.min(0.75, stats.landingDamp));
       } else {
+        // Full air control for stabilizing rotation / frontflips
         const targetAirSpin = Math.min(maxAirSpin, chassis.angularVelocity + airStepTorque);
         Body.setAngularVelocity(chassis, targetAirSpin);
       }

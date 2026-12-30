@@ -10,6 +10,7 @@ import poseUphill from '../assets/sprites/pose_uphill.png';
 import poseDownhill from '../assets/sprites/pose_downhill.png';
 import poseWarning from '../assets/sprites/pose_warning.png';
 import poseTired from '../assets/sprites/pose_tired.png';
+import boneSprite from '../assets/sprites/bone.png';
 import bgMeadow from '../assets/bg_meadow.jpg';
 
 function loadImage(src) {
@@ -40,8 +41,9 @@ export function loadGameSprites() {
     loadImage(poseDownhill),
     loadImage(poseWarning),
     loadImage(poseTired),
+    loadImage(boneSprite),
     loadImage(bgMeadow),
-  ]).then(([g0, g1, g2, g3, g4, g5, air, land, uphill, downhill, warning, tired, bg]) => ({
+  ]).then(([g0, g1, g2, g3, g4, g5, air, land, uphill, downhill, warning, tired, bone, bg]) => ({
     gallop: [g0, g1, g2, g3, g4, g5].filter(Boolean),
     poseAir: air,
     poseLand: land,
@@ -49,6 +51,7 @@ export function loadGameSprites() {
     poseDownhill: downhill,
     poseWarning: warning,
     poseTired: tired,
+    bone,
     backgrounds: {
       meadow: bg,
       park_stage_1: bg,

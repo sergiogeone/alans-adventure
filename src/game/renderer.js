@@ -130,7 +130,7 @@ export function renderGameFrame({
       if (item.x < visibleMinX || item.x > visibleMaxX) continue;
       const bob = Math.sin(timeSec * 4.5 + item.x * 0.05) * 4;
       if (item.type === 'bone') {
-        drawBone(ctx, item.x, item.y + bob);
+        drawBone(ctx, item.x, item.y + bob, sprites?.bone);
       } else {
         drawCoin(ctx, item.x, item.y + bob, timeSec);
       }
@@ -216,7 +216,15 @@ function drawCoin(ctx, x, y, timeSec) {
   ctx.restore();
 }
 
-function drawBone(ctx, x, y) {
+function drawBone(ctx, x, y, boneSprite) {
+  if (boneSprite) {
+    ctx.drawImage(
+      boneSprite,
+      x - boneSprite.width / 2,
+      y - boneSprite.height / 2
+    );
+    return;
+  }
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-0.2);
