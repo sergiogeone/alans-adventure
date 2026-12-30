@@ -480,7 +480,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
         zIndex: isFullscreen && externalFullscreen === undefined ? 9999 : undefined,
         width: '100%',
         height: isFullscreen ? '100%' : 'min(78vh, 640px)',
-        minHeight: isFullscreen ? '100vh' : 420,
+        minHeight: isFullscreen ? 0 : 'min(72vh, 420px)',
         overflow: 'hidden',
         borderRadius: isFullscreen ? 0 : 16,
         fontFamily: 'system-ui, -apple-system, sans-serif',
