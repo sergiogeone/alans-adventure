@@ -1,0 +1,30 @@
+{
+  "name": "alans-adventure",
+  "version": "0.1.0",
+  "description": "Alan's Adventure — 2D physics hill-climb web game featuring Alan & his dog, deterministic biomes, and HCR2-style progression",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "lucide-react": "^0.475.0",
+    "matter-js": "^0.20.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.2.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sergiogeone/alans-adventure.git"
+  },
+  "license": "MIT"
+}
