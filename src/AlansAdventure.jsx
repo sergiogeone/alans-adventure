@@ -486,6 +486,9 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
         fontFamily: 'system-ui, -apple-system, sans-serif',
         background: '#0f172a',
         color: '#f8fafc',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        WebkitTouchCallout: 'none',
       }}
     >
       <canvas
@@ -642,20 +645,32 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
       {screen === 'playing' && (
         <>
           <button
-            onPointerDown={() => (inputRef.current.brake = true)}
+            type="button"
+            onContextMenu={(e) => e.preventDefault()}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              inputRef.current.brake = true;
+            }}
             onPointerUp={() => (inputRef.current.brake = false)}
             onPointerLeave={() => (inputRef.current.brake = false)}
+            onPointerCancel={() => (inputRef.current.brake = false)}
             style={{ ...pedalStyle, left: 22, background: 'rgba(239, 68, 68, 0.88)' }}
           >
-            FRENO
+            <span style={{ pointerEvents: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}>FRENO</span>
           </button>
           <button
-            onPointerDown={() => (inputRef.current.gas = true)}
+            type="button"
+            onContextMenu={(e) => e.preventDefault()}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              inputRef.current.gas = true;
+            }}
             onPointerUp={() => (inputRef.current.gas = false)}
             onPointerLeave={() => (inputRef.current.gas = false)}
+            onPointerCancel={() => (inputRef.current.gas = false)}
             style={{ ...pedalStyle, right: 22, background: 'rgba(34, 197, 94, 0.88)' }}
           >
-            GAS
+            <span style={{ pointerEvents: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}>GAS</span>
           </button>
         </>
       )}
@@ -1060,6 +1075,9 @@ const pedalStyle = {
   cursor: 'pointer',
   boxShadow: '0 6px 18px rgba(0,0,0,0.4)',
   touchAction: 'none',
+  userSelect: 'none',
+  WebkitUserSelect: 'none',
+  WebkitTouchCallout: 'none',
 };
 
 const overlayStyle = {
