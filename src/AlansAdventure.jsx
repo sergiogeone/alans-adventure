@@ -690,39 +690,17 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
         </div>
       )}
 
-      {/* Tip-Over Warning */}
+      {/* Tip-Over Warning Border (no center banner) */}
       {screen === 'playing' && hud.tipWarning && (
-        <>
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              boxShadow: 'inset 0 0 0 7px rgba(239, 68, 68, 0.92)',
-              pointerEvents: 'none',
-              zIndex: 15,
-            }}
-          />
-          <div
-            style={{
-              position: 'absolute',
-              top: 94,
-              left: '50%',
-              transform: 'translateX(-50%)',
-              background: 'rgba(239, 68, 68, 0.95)',
-              border: '2px solid #fef08a',
-              borderRadius: 999,
-              padding: '4px 14px',
-              fontWeight: 900,
-              fontSize: 13,
-              color: '#ffffff',
-              pointerEvents: 'none',
-              zIndex: 16,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {hud.tipDir === 'front' ? '⚠️ ¡VUELCO! Pulsa GAS' : '⚠️ ¡VUELCO! Pulsa FRENO'}
-          </div>
-        </>
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            boxShadow: 'inset 0 0 0 7px rgba(239, 68, 68, 0.92)',
+            pointerEvents: 'none',
+            zIndex: 15,
+          }}
+        />
       )}
 
       {/* Upcoming Rival Countdown Pill */}

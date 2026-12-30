@@ -389,7 +389,7 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
     // Advance dog gallop animation strictly in proportion to actual horizontal displacement
     const actualDx = Math.abs(chassis.position.x - prevX);
     if (actualDx > 0.08) {
-      stridePhase += actualDx * 0.095;
+      stridePhase += actualDx * 0.026;
     }
 
     const normAngle = Math.atan2(Math.sin(chassis.angle), Math.cos(chassis.angle));
