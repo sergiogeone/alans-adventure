@@ -78,7 +78,7 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
   const startX = 120;
   const groundY = getTerrainY(startX, biomeId);
 
-  const chassis = Bodies.rectangle(startX, groundY - 38, 76, 22, {
+  const chassis = Bodies.rectangle(startX, groundY - 48, 96, 26, {
     collisionFilter: { group },
     density: 0.0036,
     friction: 0.2,
@@ -88,25 +88,25 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
   });
   Body.setInertia(chassis, chassis.inertia * 1.8);
 
-  const rearWheel = Bodies.circle(startX - 25, groundY - 16, 15, {
+  const rearWheel = Bodies.circle(startX - 36, groundY - 25, 24, {
     collisionFilter: { group },
     friction: stats.wheelFriction,
     frictionStatic: stats.wheelFriction * 1.35,
     restitution: 0.06,
-    density: 0.0024,
+    density: 0.0022,
     label: 'dog-wheel',
   });
 
-  const frontWheel = Bodies.circle(startX + 25, groundY - 16, 15, {
+  const frontWheel = Bodies.circle(startX + 36, groundY - 25, 24, {
     collisionFilter: { group },
     friction: stats.wheelFriction,
     frictionStatic: stats.wheelFriction * 1.35,
     restitution: 0.06,
-    density: 0.0028,
+    density: 0.0026,
     label: 'dog-wheel',
   });
 
-  const headSensor = Bodies.circle(startX - 2, groundY - 72, 12, {
+  const headSensor = Bodies.circle(startX - 2, groundY - 84, 13, {
     collisionFilter: { group },
     density: 0.0004,
     friction: 0.1,
@@ -118,7 +118,7 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
     // Rear suspension (vertical + diagonal brace)
     Constraint.create({
       bodyA: chassis,
-      pointA: { x: -24, y: 8 },
+      pointA: { x: -34, y: 10 },
       bodyB: rearWheel,
       stiffness: stats.suspensionStiffness,
       damping: stats.suspensionDamping,
@@ -126,16 +126,16 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
     }),
     Constraint.create({
       bodyA: chassis,
-      pointA: { x: -6, y: 2 },
+      pointA: { x: -10, y: 4 },
       bodyB: rearWheel,
       stiffness: 0.35,
       damping: 0.3,
-      length: Math.hypot(18, 20),
+      length: Math.hypot(26, 19),
     }),
     // Front suspension (vertical + diagonal brace)
     Constraint.create({
       bodyA: chassis,
-      pointA: { x: 24, y: 8 },
+      pointA: { x: 34, y: 10 },
       bodyB: frontWheel,
       stiffness: stats.suspensionStiffness,
       damping: stats.suspensionDamping,
@@ -143,11 +143,11 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
     }),
     Constraint.create({
       bodyA: chassis,
-      pointA: { x: 6, y: 2 },
+      pointA: { x: 10, y: 4 },
       bodyB: frontWheel,
       stiffness: 0.35,
       damping: 0.3,
-      length: Math.hypot(18, 20),
+      length: Math.hypot(26, 19),
     }),
     // Alan's head attached to the dog's back
     Constraint.create({

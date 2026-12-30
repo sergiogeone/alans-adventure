@@ -322,7 +322,7 @@ function drawDogAndAlan(
 
   ctx.save();
   // Pivot at the center of the dog + baby set
-  ctx.translate(chassis.position.x, chassis.position.y - 12);
+  ctx.translate(chassis.position.x, chassis.position.y - 16);
   ctx.rotate(angle + leanAngle * 0.25);
 
   if (sprites && sprites.gallop && sprites.gallop.length > 0) {
@@ -350,8 +350,8 @@ function drawDogAndAlan(
       ctx.restore();
       ctx.fillStyle = 'rgba(0,0,0,0.12)';
       ctx.beginPath();
-      ctx.arc(rearWheel.position.x, rearWheel.position.y + 13, 8, 0, Math.PI * 2);
-      ctx.arc(frontWheel.position.x, frontWheel.position.y + 13, 8, 0, Math.PI * 2);
+      ctx.arc(rearWheel.position.x, rearWheel.position.y + 22, 11, 0, Math.PI * 2);
+      ctx.arc(frontWheel.position.x, frontWheel.position.y + 22, 11, 0, Math.PI * 2);
       ctx.fill();
       return;
     }

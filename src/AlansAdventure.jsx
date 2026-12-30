@@ -1180,22 +1180,20 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
 
         return (
           <div style={overlayStyle}>
-            <div style={{ ...cardStyle, maxWidth: 460, textAlign: 'center' }}>
-              <div style={{ fontSize: 30, marginBottom: 2 }}>
-                {screen === 'victory' ? '🏆' : '🦴'}
-              </div>
-              <h2 style={{ margin: '0 0 6px', fontSize: 22, fontWeight: 900 }}>
-                {screen === 'victory' ? '¡Fase Completada!' : '¡Fin de la carrera!'}
+            <div style={{ ...cardStyle, maxWidth: 450, padding: '12px 16px', textAlign: 'center' }}>
+              <h2 style={{ margin: '0 0 6px', fontSize: 19, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                <span>{screen === 'victory' ? '🏆' : '🦴'}</span>
+                <span>{screen === 'victory' ? '¡Fase Completada!' : '¡Fin de la carrera!'}</span>
               </h2>
               <div
                 style={{
                   display: 'inline-block',
-                  margin: '0 0 10px',
-                  padding: '4px 12px',
+                  margin: '0 0 8px',
+                  padding: '3px 10px',
                   borderRadius: 999,
                   background: screen === 'victory' ? 'rgba(34, 197, 94, 0.2)' : 'rgba(239, 68, 68, 0.2)',
                   border: `1.5px solid ${screen === 'victory' ? '#4ade80' : '#f87171'}`,
-                  fontSize: 13,
+                  fontSize: 12,
                   fontWeight: 800,
                   color: screen === 'victory' ? '#bbf7d0' : '#fecaca',
                 }}
@@ -1208,24 +1206,24 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
                   display: 'grid',
                   gridTemplateColumns: '1fr 1fr 1fr',
                   gap: 8,
-                  marginBottom: 10,
+                  marginBottom: 8,
                 }}
               >
-                <div style={statBoxStyle}>
-                  <div style={{ fontSize: 11, color: '#94a3b8' }}>Distancia</div>
-                  <div style={{ fontSize: 19, fontWeight: 900, color: '#38bdf8' }}>
+                <div style={{ ...statBoxStyle, padding: '6px 8px' }}>
+                  <div style={{ fontSize: 10, color: '#94a3b8' }}>Distancia</div>
+                  <div style={{ fontSize: 17, fontWeight: 900, color: '#38bdf8' }}>
                     {hud.distance} m
                   </div>
                 </div>
-                <div style={statBoxStyle}>
-                  <div style={{ fontSize: 11, color: '#94a3b8' }}>Monedas</div>
-                  <div style={{ fontSize: 19, fontWeight: 900, color: '#facc15' }}>
+                <div style={{ ...statBoxStyle, padding: '6px 8px' }}>
+                  <div style={{ fontSize: 10, color: '#94a3b8' }}>Monedas</div>
+                  <div style={{ fontSize: 17, fontWeight: 900, color: '#facc15' }}>
                     +{hud.runCoins}
                   </div>
                 </div>
-                <div style={statBoxStyle}>
-                  <div style={{ fontSize: 11, color: '#94a3b8' }}>Huesos</div>
-                  <div style={{ fontSize: 19, fontWeight: 900, color: '#86efac' }}>
+                <div style={{ ...statBoxStyle, padding: '6px 8px' }}>
+                  <div style={{ fontSize: 10, color: '#94a3b8' }}>Huesos</div>
+                  <div style={{ fontSize: 17, fontWeight: 900, color: '#86efac' }}>
                     {hud.bones}
                   </div>
                 </div>
@@ -1235,12 +1233,12 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
                 style={{
                   background: '#0f172a',
                   border: '1.5px solid #334155',
-                  borderRadius: 12,
-                  padding: '7px 12px',
-                  fontSize: 12,
+                  borderRadius: 10,
+                  padding: '5px 10px',
+                  fontSize: 11.5,
                   fontWeight: 700,
                   color: hud.nextRivalGap ? '#fca5a5' : '#86efac',
-                  marginBottom: 12,
+                  marginBottom: 9,
                 }}
               >
                 {hud.nextRivalGap
@@ -1255,9 +1253,9 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
                     setMenuTab('taller');
                     setScreen('menu');
                   }}
-                  style={{ ...actionBtnStyle, flex: 1.2, background: '#334155', color: '#f8fafc', fontSize: 13 }}
+                  style={{ ...actionBtnStyle, flex: 1.2, padding: '9px 12px', background: '#334155', color: '#f8fafc', fontSize: 12.5 }}
                 >
-                  <Wrench size={16} />
+                  <Wrench size={15} />
                   <span>
                     {suggestedCost !== null
                       ? `Taller · ${suggestedName} (${suggestedCost} 🪙)`
@@ -1269,12 +1267,14 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
                   onClick={() => startRun(biomeId)}
                   style={{
                     ...actionBtnStyle,
-                    flex: 1.2,
+                    flex: 1.1,
+                    padding: '9px 12px',
+                    fontSize: 14,
                     background: 'linear-gradient(180deg, #22c55e, #16a34a)',
                     color: '#ffffff',
                   }}
                 >
-                  <RotateCcw size={16} />
+                  <RotateCcw size={15} />
                   <span>Reintentar</span>
                 </button>
               </div>
