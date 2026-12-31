@@ -66,7 +66,7 @@ export function renderGameFrame({
 
   ctx.beginPath();
   let started = false;
-  for (let x = Math.floor(visibleMinX / 24) * 24; x <= visibleMaxX; x += 24) {
+  for (let x = Math.floor(visibleMinX / 16) * 16; x <= visibleMaxX; x += 16) {
     const y = getTerrainY(x, biomeId);
     if (!started) {
       ctx.moveTo(x, y);
@@ -84,7 +84,7 @@ export function renderGameFrame({
   // Thick HCR2 grass cap
   ctx.beginPath();
   started = false;
-  for (let x = Math.floor(visibleMinX / 24) * 24; x <= visibleMaxX; x += 24) {
+  for (let x = Math.floor(visibleMinX / 16) * 16; x <= visibleMaxX; x += 16) {
     const y = getTerrainY(x, biomeId);
     if (!started) {
       ctx.moveTo(x, y);
@@ -329,9 +329,15 @@ function drawDogAndAlan(
   const normAngle = Math.atan2(Math.sin(angle), Math.cos(angle));
 
   ctx.save();
-  // Pivot at the center of the dog + baby set
-  ctx.translate(chassis.position.x, chassis.position.y - 16);
-  ctx.rotate(angle + leanAngle * 0.25);
+  // Pivot at the center of the dog + baby set, with rhythmic gallop bounce
+  const bobY = isGrounded && actualDx > 0.2
+    ? -Math.abs(Math.sin(stridePhase * 1.05)) * Math.min(3.0, actualDx * 0.45)
+    : 0;
+  ctx.translate(chassis.position.x, chassis.position.y - 16 + bobY);
+  ctx.rotate(angle + leanAngle * 0.28);
+  if (justLanded) {
+    ctx.scale(1.05, 0.93);
+  }
 
   if (sprites && sprites.gallop && sprites.gallop.length > 0) {
     let sprite = null;

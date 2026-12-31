@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
+  ArrowLeft,
   Bone,
   Coins,
   Flag,
+  Flame,
   Infinity as InfinityIcon,
   Lock,
   Map as MapIcon,
@@ -115,6 +117,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
   const [selectedStageId, setSelectedStageId] = useState('park_stage_1');
   const [screen, setScreen] = useState('menu'); // 'menu' | 'playing' | 'gameover' | 'victory'
   const [paused, setPaused] = useState(false);
+  const [pressedPedal, setPressedPedal] = useState({ brake: false, gas: false });
   const [muted, setMuted] = useState(false);
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
   const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
@@ -326,8 +329,10 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
     const onKeyDown = (e) => {
       if (e.code === 'ArrowRight' || e.code === 'KeyD') {
         inputRef.current.gas = true;
+        setPressedPedal((p) => (p.gas ? p : { ...p, gas: true }));
       } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         inputRef.current.brake = true;
+        setPressedPedal((p) => (p.brake ? p : { ...p, brake: true }));
       } else if (e.code === 'Escape') {
         if (isFullscreen) {
           handleToggleFullscreen();
@@ -335,6 +340,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
         if (screen === 'playing') {
           inputRef.current.gas = false;
           inputRef.current.brake = false;
+          setPressedPedal({ brake: false, gas: false });
           setPaused((p) => !p);
         }
       } else if (e.code === 'Space' && (screen === 'gameover' || screen === 'victory')) {
@@ -345,8 +351,10 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
     const onKeyUp = (e) => {
       if (e.code === 'ArrowRight' || e.code === 'KeyD') {
         inputRef.current.gas = false;
+        setPressedPedal((p) => (!p.gas ? p : { ...p, gas: false }));
       } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         inputRef.current.brake = false;
+        setPressedPedal((p) => (!p.brake ? p : { ...p, brake: false }));
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -690,17 +698,39 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
         </div>
       )}
 
-      {/* Tip-Over Warning Border (no center banner) */}
+      {/* Tip-Over Warning (only near point of no return >66 deg) */}
       {screen === 'playing' && hud.tipWarning && (
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            boxShadow: 'inset 0 0 0 7px rgba(239, 68, 68, 0.92)',
-            pointerEvents: 'none',
-            zIndex: 15,
-          }}
-        />
+        <>
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              boxShadow: 'inset 0 0 0 7px rgba(239, 68, 68, 0.92)',
+              pointerEvents: 'none',
+              zIndex: 15,
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              top: 'max(48px, calc(env(safe-area-inset-top) + 38px))',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              background: 'rgba(220, 38, 38, 0.95)',
+              border: '2px solid #fef08a',
+              borderRadius: 999,
+              padding: '3px 12px',
+              fontWeight: 900,
+              fontSize: 12,
+              color: '#ffffff',
+              pointerEvents: 'none',
+              zIndex: 16,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {hud.tipDir === 'front' ? '¡Pulsa GAS!' : '¡Suelta GAS! / ¡FRENO!'}
+          </div>
+        </>
       )}
 
       {/* Upcoming Rival Countdown Pill */}
@@ -708,7 +738,9 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
         <div
           style={{
             position: 'absolute',
-            top: 56,
+            top: hud.tipWarning
+              ? 'max(80px, calc(env(safe-area-inset-top) + 70px))'
+              : 'max(48px, calc(env(safe-area-inset-top) + 38px))',
             left: '50%',
             transform: 'translateX(-50%)',
             background: 'rgba(220, 38, 38, 0.92)',
@@ -725,7 +757,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
         </div>
       )}
 
-      {/* On-Screen Pedals (Vertical HCR-style Sprites) */}
+      {/* On-Screen Pedals (Vertical HCR-style Sprites with Icon, Text & Press State) */}
       {screen === 'playing' && (
         <>
           <button
@@ -735,30 +767,68 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
             onPointerDown={(e) => {
               e.preventDefault();
               inputRef.current.brake = true;
+              setPressedPedal((p) => ({ ...p, brake: true }));
             }}
-            onPointerUp={() => (inputRef.current.brake = false)}
-            onPointerLeave={() => (inputRef.current.brake = false)}
-            onPointerCancel={() => (inputRef.current.brake = false)}
+            onPointerUp={() => {
+              inputRef.current.brake = false;
+              setPressedPedal((p) => ({ ...p, brake: false }));
+            }}
+            onPointerLeave={() => {
+              inputRef.current.brake = false;
+              setPressedPedal((p) => ({ ...p, brake: false }));
+            }}
+            onPointerCancel={() => {
+              inputRef.current.brake = false;
+              setPressedPedal((p) => ({ ...p, brake: false }));
+            }}
             style={{
               ...pedalStyle,
-              left: 'max(16px, env(safe-area-inset-left))',
-              bottom: 'max(12px, env(safe-area-inset-bottom))',
-              width: 82,
-              height: 128,
+              left: 'max(14px, env(safe-area-inset-left))',
+              bottom: 'max(10px, env(safe-area-inset-bottom))',
+              width: 72,
+              height: 108,
+              opacity: 0.94,
+              transform: pressedPedal.brake ? 'scale(0.91) translateY(4px)' : 'scale(1)',
+              transition: 'transform 60ms ease-out',
             }}
           >
             <img
               src={pedalBrakeImg}
-              alt="FRENO"
+              alt=""
               draggable={false}
               style={{
                 width: '100%',
                 height: '100%',
                 objectFit: 'contain',
                 pointerEvents: 'none',
-                filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.45))',
+                filter: pressedPedal.brake
+                  ? 'brightness(1.18) drop-shadow(0 2px 6px rgba(239,68,68,0.65))'
+                  : 'drop-shadow(0 6px 12px rgba(0,0,0,0.45))',
               }}
             />
+            <span
+              style={{
+                position: 'absolute',
+                left: '50%',
+                bottom: 8,
+                transform: 'translateX(-50%)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                background: 'rgba(15, 23, 42, 0.88)',
+                border: '1.5px solid #fca5a5',
+                borderRadius: 8,
+                padding: '2px 6px',
+                fontSize: 10,
+                fontWeight: 900,
+                color: '#ffffff',
+                pointerEvents: 'none',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <ArrowLeft size={11} />
+              FRENO
+            </span>
           </button>
           <button
             type="button"
@@ -767,30 +837,68 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
             onPointerDown={(e) => {
               e.preventDefault();
               inputRef.current.gas = true;
+              setPressedPedal((p) => ({ ...p, gas: true }));
             }}
-            onPointerUp={() => (inputRef.current.gas = false)}
-            onPointerLeave={() => (inputRef.current.gas = false)}
-            onPointerCancel={() => (inputRef.current.gas = false)}
+            onPointerUp={() => {
+              inputRef.current.gas = false;
+              setPressedPedal((p) => ({ ...p, gas: false }));
+            }}
+            onPointerLeave={() => {
+              inputRef.current.gas = false;
+              setPressedPedal((p) => ({ ...p, gas: false }));
+            }}
+            onPointerCancel={() => {
+              inputRef.current.gas = false;
+              setPressedPedal((p) => ({ ...p, gas: false }));
+            }}
             style={{
               ...pedalStyle,
-              right: 'max(16px, env(safe-area-inset-right))',
-              bottom: 'max(12px, env(safe-area-inset-bottom))',
-              width: 74,
-              height: 144,
+              right: 'max(14px, env(safe-area-inset-right))',
+              bottom: 'max(10px, env(safe-area-inset-bottom))',
+              width: 66,
+              height: 118,
+              opacity: 0.94,
+              transform: pressedPedal.gas ? 'scale(0.91) translateY(4px)' : 'scale(1)',
+              transition: 'transform 60ms ease-out',
             }}
           >
             <img
               src={pedalGasImg}
-              alt="GAS"
+              alt=""
               draggable={false}
               style={{
                 width: '100%',
                 height: '100%',
                 objectFit: 'contain',
                 pointerEvents: 'none',
-                filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.45))',
+                filter: pressedPedal.gas
+                  ? 'brightness(1.18) drop-shadow(0 2px 6px rgba(34,197,94,0.65))'
+                  : 'drop-shadow(0 6px 12px rgba(0,0,0,0.45))',
               }}
             />
+            <span
+              style={{
+                position: 'absolute',
+                left: '50%',
+                bottom: 8,
+                transform: 'translateX(-50%)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                background: 'rgba(15, 23, 42, 0.88)',
+                border: '1.5px solid #86efac',
+                borderRadius: 8,
+                padding: '2px 7px',
+                fontSize: 10,
+                fontWeight: 900,
+                color: '#ffffff',
+                pointerEvents: 'none',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Flame size={11} color="#86efac" />
+              GAS
+            </span>
           </button>
         </>
       )}

@@ -357,8 +357,12 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
             Body.applyForce(chassis, chassis.position, { x: fx, y: fy });
           }
         }
-        // Stabilize pitch on the ground
-        Body.setAngularVelocity(chassis, chassis.angularVelocity * Math.min(0.75, stats.landingDamp));
+        // Drop the nose visibly if wheelieing, otherwise stabilize pitch
+        if (chassis.angle < -0.05) {
+          Body.setAngularVelocity(chassis, Math.min(0.038, chassis.angularVelocity + 0.0042));
+        } else {
+          Body.setAngularVelocity(chassis, chassis.angularVelocity * Math.min(0.75, stats.landingDamp));
+        }
       } else {
         // Full air control for stabilizing rotation / frontflips
         const targetAirSpin = Math.min(maxAirSpin, chassis.angularVelocity + airStepTorque);
@@ -372,6 +376,12 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
     // Reset collision counter right BEFORE Engine.update so collisionActive populates it for the next frame
     wheelsGrounded = 0;
     Engine.update(engine, dtSec * 1000);
+
+    // Immediate head-ground check so Alan never slides upside-down for seconds
+    const headTerrainY = getTerrainY(headSensor.position.x, biomeId);
+    if (headSensor.position.y + 8 >= headTerrainY) {
+      onCrash?.('¡Vuelco!');
+    }
 
     // Flip tracking
     const deltaAngle = chassis.angle - lastChassisAngle;
@@ -423,7 +433,7 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
       leanAngle,
       actualDx,
       angle: normAngle,
-      nearFlip: Math.abs(normAngle) > 0.78,
+      nearFlip: Math.abs(normAngle) > 1.15,
       flipDir: normAngle < 0 ? 'back' : 'front',
     };
   }

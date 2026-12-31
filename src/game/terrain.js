@@ -74,22 +74,21 @@ export function getTerrainY(x, biomeId = 'meadow') {
 
   // Rhythm: alternating ~65m breath stretches and ~115m hard hill stretches every 180m
   const cyclePos = meters % 180;
-  // Smooth blend between 0.55 (breath) and 1.25 (hard hills)
   const rhythmAmp =
     cyclePos < 65
-      ? 0.58 + 0.15 * Math.sin((cyclePos / 65) * Math.PI)
-      : 1.05 + 0.35 * Math.sin(((cyclePos - 65) / 115) * Math.PI);
+      ? 0.56 + 0.14 * Math.sin((cyclePos / 65) * Math.PI)
+      : 1.0 + 0.32 * Math.sin(((cyclePos - 65) / 115) * Math.PI);
 
-  // Teeth after 250m: steeper climbs and sharper launch crests
-  const post250 = meters > 250 ? Math.min(1.35, (meters - 250) / 180) : 0;
-  const difficulty = (1 + Math.min(0.85, meters / 600)) * rhythmAmp * (1 + post250 * 0.48);
+  // Progressive slope & teeth scaling with distance (no abrupt angular spikes)
+  const post250 = meters > 250 ? Math.min(1.25, (meters - 250) / 220) : 0;
+  const difficulty = (1 + Math.min(0.8, meters / 650)) * rhythmAmp * (1 + post250 * 0.42);
 
   const seedOffset = (hashString(biomeId) % 1000) * 0.13;
 
-  const wave1 = Math.sin(dist * 0.0024 + seedOffset) * 76 * difficulty;
-  const wave2 = Math.sin(dist * 0.0062 + seedOffset * 1.7) * 40 * difficulty;
-  const wave3 = Math.sin(dist * 0.0135 + seedOffset * 2.3) * (16 + post250 * 14);
-  const gentleSlope = Math.sin(dist * 0.0008) * 55;
+  const wave1 = Math.sin(dist * 0.0022 + seedOffset) * 76 * difficulty;
+  const wave2 = Math.sin(dist * 0.0055 + seedOffset * 1.7) * 36 * difficulty;
+  const wave3 = Math.sin(dist * 0.0105 + seedOffset * 2.3) * (10 + post250 * 8);
+  const gentleSlope = Math.sin(dist * 0.0008) * 52;
 
   return baseY + intro * (wave1 + wave2 + wave3 + gentleSlope);
 }
@@ -99,7 +98,7 @@ export function getTerrainY(x, biomeId = 'meadow') {
  * for chunk index `chunkIdx` (each chunk is CHUNK_WIDTH px).
  */
 export const CHUNK_WIDTH = 960;
-export const SEGMENT_STEP = 24;
+export const SEGMENT_STEP = 16;
 
 export function generateChunk(chunkIdx, biomeId = 'meadow') {
   const startX = chunkIdx * CHUNK_WIDTH;
