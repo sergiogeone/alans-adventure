@@ -262,11 +262,11 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
       const world = createGameWorld({
         biomeId: activeBiome,
         upgrades: save.upgrades,
-        onCrash: () => {
+        onCrash: (cause) => {
           if (!worldRef.current || worldRef.current.ended) return;
           worldRef.current.ended = true;
           sfx.playCrash();
-          finishRun('gameover', '¡Vuelco!', activeBiome);
+          finishRun('gameover', cause || '¡Vuelco!', activeBiome);
         },
         onPickup: (item) => {
           if (!worldRef.current || worldRef.current.ended) return;
@@ -430,6 +430,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
             stridePhase: stepRes.stridePhase,
             leanAngle: stepRes.leanAngle,
             actualDx: stepRes.actualDx,
+            excessSpeed: stepRes.excessSpeed || 0,
             tipWarning: isTipWarning,
             lowEnergy: isLowEnergy,
           };
@@ -438,7 +439,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
           if (w.energy <= 0 && !w.ended) {
             w.ended = true;
             sfx.playCrash();
-            finishRun('gameover', 'Sin energía', biomeId);
+            finishRun('gameover', '¡Sin energía!', biomeId);
           }
 
           if (biome.finishMeters && w.distance >= biome.finishMeters && !w.ended) {
@@ -502,6 +503,7 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
             stridePhase: animStateRef.current.stridePhase,
             leanAngle: animStateRef.current.leanAngle,
             actualDx: animStateRef.current.actualDx,
+            excessSpeed: animStateRef.current.excessSpeed || 0,
             tipWarning: Boolean(animStateRef.current.tipWarning),
             lowEnergy: Boolean(animStateRef.current.lowEnergy),
             justLanded: now < (animStateRef.current.justLandedUntil || 0),
@@ -1282,15 +1284,27 @@ export default function AlansAdventure({ onToggleFullscreen, isFullscreen: exter
 
       {/* Game Over / Victory Overlay */}
       {(screen === 'gameover' || screen === 'victory') && (() => {
-        const suggestedKey = hud.reason === 'Sin energía' ? 'stomach' : 'paws';
-        const suggestedName = suggestedKey === 'stomach' ? 'Estómago' : 'Patas';
+        const suggestedKey =
+          hud.reason === '¡Sin energía!'
+            ? 'stomach'
+            : hud.reason === '¡Cuesta imposible!'
+              ? 'gallop'
+              : 'paws';
+        const suggestedName =
+          suggestedKey === 'stomach'
+            ? 'Estómago'
+            : suggestedKey === 'gallop'
+              ? 'Galope'
+              : 'Patas';
         const suggestedCost = getUpgradeCost(suggestedKey, save.upgrades[suggestedKey] || 1);
         const suggestionText =
           screen === 'victory'
             ? hud.reason
-            : hud.reason === 'Sin energía'
-              ? 'Sin energía → mejora Estómago'
-              : '¡Vuelco! → mejora Patas';
+            : hud.reason === '¡Sin energía!'
+              ? '¡Sin energía! → mejora Estómago'
+              : hud.reason === '¡Cuesta imposible!'
+                ? '¡Cuesta imposible! → mejora Galope'
+                : '¡Vuelco! → mejora Patas';
 
         return (
           <div style={overlayStyle}>

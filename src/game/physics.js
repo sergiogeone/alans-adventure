@@ -249,7 +249,7 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
         (a === 'alan-head' && b === 'terrain') ||
         (b === 'alan-head' && a === 'terrain')
       ) {
-        onCrash?.('¡Alan se ha golpeado la cabeza!');
+        triggerCrash('¡Vuelco!');
       }
     }
   });
@@ -269,12 +269,21 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
     wheelsGrounded = grounded;
   });
 
-  // State for flip detection, stride animation & Alan lean
+  // State for flip detection, stride animation, Alan lean & stuck detection
   let airRotationAccum = 0;
   let lastChassisAngle = chassis.angle;
   let stridePhase = 0;
   let airTimeSec = 0;
   let leanAngle = 0;
+  let maxXReached = startX;
+  let stuckTimerSec = 0;
+  let crashed = false;
+
+  function triggerCrash(cause) {
+    if (crashed) return;
+    crashed = true;
+    onCrash?.(cause);
+  }
 
   function step(dtMs, input, onFlip) {
     const dtSec = Math.min(0.033, dtMs / 1000);
@@ -380,7 +389,20 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
     // Immediate head-ground check so Alan never slides upside-down for seconds
     const headTerrainY = getTerrainY(headSensor.position.x, biomeId);
     if (headSensor.position.y + 8 >= headTerrainY) {
-      onCrash?.('¡Vuelco!');
+      triggerCrash('¡Vuelco!');
+    }
+
+    // Stuck-on-hill check: no >0.5m progress for 5 seconds after passing start
+    if (chassis.position.x > maxXReached + 16) {
+      maxXReached = chassis.position.x;
+      stuckTimerSec = 0;
+    } else if ((chassis.position.x - startX) / PIXELS_PER_METER >= 8 && input.gas) {
+      stuckTimerSec += dtSec;
+      if (stuckTimerSec >= 5.0) {
+        triggerCrash('¡Cuesta imposible!');
+      }
+    } else if (!input.gas) {
+      stuckTimerSec = Math.max(0, stuckTimerSec - dtSec * 0.5);
     }
 
     // Flip tracking
@@ -396,17 +418,21 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
       airRotationAccum = 0;
     }
 
-    // Advance dog gallop animation proportionally to displacement, capped at a clearly visible max rate (~9 fps)
     const actualDx = Math.abs(chassis.position.x - prevX);
-    if (actualDx > 0.08) {
-      const strideStep = Math.min(9.0 * dtSec, actualDx * 0.016);
-      stridePhase += strideStep;
+    const actualSpeed = actualDx / dtSec;
+    const speedKmhExact = (actualSpeed / PIXELS_PER_METER) * 3.6;
+
+    // Advance gallop cycle only when grounded; scales with speed up to 35 km/h (~2.25 cycles/sec max)
+    if (wheelsGrounded > 0 && actualDx > 0.08) {
+      const speedRatio = Math.min(1, speedKmhExact / 35);
+      stridePhase += 13.5 * speedRatio * dtSec;
     }
 
+    const excessSpeed = Math.max(0, Math.min(1, (speedKmhExact - 35) / 25));
     const normAngle = Math.atan2(Math.sin(chassis.angle), Math.cos(chassis.angle));
-    // Smooth lean for Alan based on slope + throttle/brake
-    const accelLean = input.gas ? 0.1 : input.brake ? -0.1 : 0;
-    const targetLean = Math.max(-0.24, Math.min(0.24, normAngle * 0.25 + accelLean));
+    // Smooth lean for Alan based on slope + throttle/brake + excess speed
+    const accelLean = (input.gas ? 0.1 : input.brake ? -0.1 : 0) + excessSpeed * 0.08;
+    const targetLean = Math.max(-0.26, Math.min(0.28, normAngle * 0.25 + accelLean));
     leanAngle += (targetLean - leanAngle) * Math.min(1, dtSec * 8);
 
     // Pickup collision check
@@ -424,10 +450,10 @@ export function createGameWorld({ biomeId, upgrades, onCrash, onPickup }) {
     }
 
     const meters = Math.max(0, Math.floor((chassis.position.x - startX) / PIXELS_PER_METER));
-    const actualSpeed = actualDx / dtSec;
     return {
       meters,
-      speedKmh: Math.round((actualSpeed / PIXELS_PER_METER) * 3.6),
+      speedKmh: Math.round(speedKmhExact),
+      excessSpeed,
       isGrounded: wheelsGrounded > 0,
       stridePhase,
       leanAngle,

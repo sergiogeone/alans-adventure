@@ -59,38 +59,66 @@ export function mulberry32(seed) {
   };
 }
 
-/**
- * Deterministic terrain height Y (in world pixels, Y increases downward)
- * at horizontal position x (in world pixels).
- */
-export function getTerrainY(x, biomeId = 'meadow') {
-  const baseY = 420;
-  if (x <= 180) return baseY;
+const CONTROL_STEP = 192; // 6 meters between control points (>5m minimum smoothness)
 
-  const dist = x - 180;
-  const meters = dist / PIXELS_PER_METER;
-  // Smooth ramp-in over the first 40 meters so spawn & start are always clean
-  const intro = Math.min(1, meters / 40);
+function getControlPointY(idx, biomeId) {
+  const baseY = 420;
+  if (idx <= 1) return baseY; // Flat start zone (~384px = 12m)
+
+  const x = idx * CONTROL_STEP;
+  const meters = Math.max(0, (x - 180) / PIXELS_PER_METER);
+  const intro = Math.min(1, meters / 45);
 
   // Rhythm: alternating ~65m breath stretches and ~115m hard hill stretches every 180m
   const cyclePos = meters % 180;
   const rhythmAmp =
     cyclePos < 65
-      ? 0.56 + 0.14 * Math.sin((cyclePos / 65) * Math.PI)
+      ? 0.52 + 0.14 * Math.sin((cyclePos / 65) * Math.PI)
       : 1.0 + 0.32 * Math.sin(((cyclePos - 65) / 115) * Math.PI);
 
-  // Progressive slope & teeth scaling with distance (no abrupt angular spikes)
-  const post250 = meters > 250 ? Math.min(1.25, (meters - 250) / 220) : 0;
-  const difficulty = (1 + Math.min(0.8, meters / 650)) * rhythmAmp * (1 + post250 * 0.42);
-
+  const post250 = meters > 250 ? Math.min(1.25, (meters - 250) / 240) : 0;
+  const difficulty = (1 + Math.min(0.75, meters / 700)) * rhythmAmp * (1 + post250 * 0.42);
   const seedOffset = (hashString(biomeId) % 1000) * 0.13;
 
-  const wave1 = Math.sin(dist * 0.0022 + seedOffset) * 76 * difficulty;
-  const wave2 = Math.sin(dist * 0.0055 + seedOffset * 1.7) * 36 * difficulty;
-  const wave3 = Math.sin(dist * 0.0105 + seedOffset * 2.3) * (10 + post250 * 8);
-  const gentleSlope = Math.sin(dist * 0.0008) * 52;
+  // Low-frequency smooth macro hills sampled only at 6m control points
+  const macro1 = Math.sin(x * 0.0021 + seedOffset) * 82 * difficulty;
+  const macro2 = Math.sin(x * 0.0048 + seedOffset * 1.7) * 34 * difficulty;
+  const macro3 = Math.sin(x * 0.00075) * 48;
 
-  return baseY + intro * (wave1 + wave2 + wave3 + gentleSlope);
+  return baseY + intro * (macro1 + macro2 + macro3);
+}
+
+function catmullRom(p0, p1, p2, p3, t) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (
+    0.5 *
+    (2 * p1 +
+      (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+  );
+}
+
+/**
+ * Deterministic terrain height Y (in world pixels, Y increases downward)
+ * at horizontal position x (in world pixels).
+ * Uses C1-continuous Catmull-Rom interpolation across 6m control points
+ * so no angular notches or staircases can occur.
+ */
+export function getTerrainY(x, biomeId = 'meadow') {
+  if (x <= CONTROL_STEP) return 420;
+
+  const exactIdx = x / CONTROL_STEP;
+  const i1 = Math.floor(exactIdx);
+  const t = exactIdx - i1;
+
+  const p0 = getControlPointY(Math.max(0, i1 - 1), biomeId);
+  const p1 = getControlPointY(i1, biomeId);
+  const p2 = getControlPointY(i1 + 1, biomeId);
+  const p3 = getControlPointY(i1 + 2, biomeId);
+
+  return catmullRom(p0, p1, p2, p3, t);
 }
 
 /**

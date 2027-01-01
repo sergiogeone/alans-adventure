@@ -18,6 +18,7 @@ export function renderGameFrame({
   stridePhase,
   leanAngle = 0,
   actualDx = 0,
+  excessSpeed = 0,
   tipWarning = false,
   lowEnergy = false,
   justLanded = false,
@@ -149,7 +150,8 @@ export function renderGameFrame({
     actualDx,
     tipWarning,
     lowEnergy,
-    justLanded
+    justLanded,
+    excessSpeed
   );
 
   // 9. Floating world popups (+10, BACKFLIP!, ¡SUPERADO!)
@@ -322,7 +324,8 @@ function drawDogAndAlan(
   actualDx = 0,
   tipWarning = false,
   lowEnergy = false,
-  justLanded = false
+  justLanded = false,
+  excessSpeed = 0
 ) {
   const { chassis, rearWheel, frontWheel } = world;
   const angle = chassis.angle;
@@ -337,6 +340,8 @@ function drawDogAndAlan(
   ctx.rotate(angle + leanAngle * 0.28);
   if (justLanded) {
     ctx.scale(1.05, 0.93);
+  } else if (excessSpeed > 0) {
+    ctx.scale(1 + excessSpeed * 0.11, 1 - excessSpeed * 0.05);
   }
 
   if (sprites && sprites.gallop && sprites.gallop.length > 0) {
